@@ -15,12 +15,14 @@ import javax.inject.Singleton
  * @property enabled whether the user turned on the API. It can be on without a network.
  * @property vpn whether the API is also available in the VPNs of the phone.
  * @property startOnBoot whether it is turned on again after the phone restarts.
+ * @property history whether the clients can read all the messages of the phone.
  */
 internal data class GatewayOptions(
     val enabled: Boolean = false,
     val port: Int = DEFAULT_PORT,
     val vpn: Boolean = false,
     val startOnBoot: Boolean = false,
+    val history: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_PORT = 8080
@@ -51,6 +53,7 @@ internal class GatewaySettings
                 putInt(PORT, options.port)
                 putBoolean(VPN, options.vpn)
                 putBoolean(START_ON_BOOT, options.startOnBoot)
+                putBoolean(HISTORY, options.history)
                 putInt(BOOTS, boots)
             }
             _options.value = options
@@ -65,6 +68,7 @@ internal class GatewaySettings
                 port = file.getInt(PORT, default.port),
                 vpn = file.getBoolean(VPN, default.vpn),
                 startOnBoot = startOnBoot,
+                history = file.getBoolean(HISTORY, default.history),
             )
         }
 
@@ -73,6 +77,7 @@ internal class GatewaySettings
             const val PORT = "port"
             const val VPN = "vpn"
             const val START_ON_BOOT = "start_on_boot"
+            const val HISTORY = "history"
             const val BOOTS = "boots"
         }
     }

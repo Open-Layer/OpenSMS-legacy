@@ -1,10 +1,12 @@
 package app.opensms.core.data
 
 import androidx.room3.Dao
+import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
+import app.opensms.core.model.MessageStatus
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
@@ -30,10 +32,19 @@ data class AcceptedMessage(
     val contentHash: String? = null,
 )
 
+/** @property status `null` if the user deleted the message. */
+data class ApiActivity(
+    @Embedded val message: AcceptedMessage,
+    val status: MessageStatus?,
+)
+
 @Dao
 internal interface AcceptedDao {
     @Query("SELECT * FROM accepted_message WHERE id = :id")
     suspend fun find(id: String): AcceptedMessage?
+
+    @Query("SELECT * FROM accepted_message WHERE id IN (:ids)")
+    suspend fun find(ids: Collection<String>): List<AcceptedMessage>
 
     @Query("SELECT * FROM accepted_message WHERE keyHash = :keyHash")
     suspend fun withKey(keyHash: String): AcceptedMessage?
@@ -49,8 +60,11 @@ internal interface AcceptedDao {
     @Query("SELECT * FROM accepted_message WHERE client IS NOT NULL AND acceptedAt > :time ORDER BY acceptedAt")
     suspend fun ofApi(time: Long): List<AcceptedMessage>
 
-    @Query("SELECT * FROM accepted_message WHERE client IS NOT NULL ORDER BY acceptedAt DESC")
-    fun activity(): Flow<List<AcceptedMessage>>
+    @Query(
+        "SELECT a.*, o.status AS status FROM accepted_message a LEFT JOIN outgoing_message o ON o.id = a.id " +
+            "WHERE a.client IS NOT NULL ORDER BY a.acceptedAt DESC",
+    )
+    fun activity(): Flow<List<ApiActivity>>
 
     @Query("UPDATE accepted_message SET keyHash = NULL, contentHash = NULL WHERE acceptedAt <= :time")
     suspend fun forgetKeys(time: Long)
@@ -67,10 +81,13 @@ class AcceptedMessages
     ) {
         suspend fun find(id: String): AcceptedMessage? = dao.find(id)
 
+        /** @param ids one page of messages at most. */
+        suspend fun find(ids: Collection<String>): List<AcceptedMessage> = dao.find(ids)
+
         suspend fun withKey(keyHash: String): AcceptedMessage? = dao.withKey(keyHash)
 
         /** The messages of the API, from the newest to the oldest. */
-        val activity: Flow<List<AcceptedMessage>> get() = dao.activity()
+        val activity: Flow<List<ApiActivity>> get() = dao.activity()
 
         /** The messages of a SIM after [time], also the ones that the user wrote. */
         suspend fun ofSim(

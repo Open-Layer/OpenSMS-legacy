@@ -26,7 +26,11 @@ class GatewayTest {
     private val messaging = FakeMessaging(application)
     private val settings = GatewaySettings(application)
     private val token = GatewayToken(application, TestClock())
-    private val api = GatewayApi(GatewayAccess(token, FailedAttempts(TestClock())), MessagesApi(messaging.api))
+    private val api =
+        GatewayApi(
+            GatewayAccess(token, FailedAttempts(TestClock())),
+            MessagesApi(messaging.api, HistoryApi(messaging.history, GatewaySettings(application))),
+        )
     private val gateway =
         Gateway(application, settings, LocalNetworks(application), messaging.access, token, api)
 

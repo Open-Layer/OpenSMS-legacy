@@ -33,6 +33,19 @@ class Contract {
             .list("enum")
             .toSet()
 
+    /** The parameters of the address, with their examples. */
+    fun queryOf(operation: String): Map<String, String> {
+        val (method, path) = operation.split(" ")
+        return document
+            .map("paths")
+            .map(path)
+            .map(method.lowercase())
+            .list("parameters")
+            .map { resolve(it.asMap()) }
+            .filter { it["in"] == "query" }
+            .associate { it.getValue("name") as String to it.getValue("example").toString() }
+    }
+
     /** Fails if the answer is not as the document says. */
     fun check(
         operation: String,

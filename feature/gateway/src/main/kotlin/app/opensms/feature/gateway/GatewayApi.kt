@@ -34,7 +34,7 @@ internal class GatewayApi
             }
             application.routing {
                 route(GatewayAccess.HEALTH) {
-                    answer(HttpMethod.Get) { call.respond(buildJsonObject { put("status", "ok") }) }
+                    answer(HttpMethod.Get to { call.respond(buildJsonObject { put("status", "ok") }) })
                 }
                 messages.install(this)
                 route("{...}") {

@@ -18,4 +18,5 @@ class InMemoryRepositories(
     val accepted = AcceptedMessages(database.accepted())
     val outgoing = OutgoingRepository(dao, SmsStore(context))
     val messages = MessageRepository(context, dao)
+    val history = MessageHistory(context, dao)
 }

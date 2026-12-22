@@ -16,6 +16,8 @@ info:
 
     To send a message without the risk of sending it twice, use a different `Idempotency-Key` for each message, and
     repeat the request with the same key if there is no answer.
+
+    [api-guide.md](api-guide.md) explains how to use it step by step.
 servers:
   - url: http://{address}:{port}
     description: The phone
@@ -44,6 +46,41 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
   /v1/messages:
+    get:
+      operationId: listMessages
+      summary: Read the history of SMS
+      description: |
+        All the SMS of the phone, from the newest to the oldest, also the ones that were not sent through the API. The
+        MMS are not included.
+
+        It answers `403` until the user allows to read the history, on the phone. To know the status of a message that
+        was sent through the API, it is enough to read that message.
+      parameters:
+        - $ref: "#/components/parameters/Direction"
+        - $ref: "#/components/parameters/Status"
+        - name: number
+          in: query
+          description: |
+            Only the messages with this number, also if the phone has it without the code of the country. Some senders
+            are a name.
+          schema:
+            type: string
+          example: "+15555550100"
+        - $ref: "#/components/parameters/Since"
+        - $ref: "#/components/parameters/Before"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          $ref: "#/components/responses/Messages"
+        "400":
+          $ref: "#/components/responses/InvalidParameter"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       operationId: sendMessage
       summary: Send an SMS
@@ -145,7 +182,9 @@ paths:
     get:
       operationId: getMessage
       summary: Read a message and its status
-      description: Only the messages that were sent through the API.
+      description: |
+        The messages that were sent through the API, by the identifier of the answer. While the user allows to read the
+        history, also any other SMS.
       parameters:
         - name: id
           in: path
@@ -165,6 +204,65 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           description: "`message_not_found`: it does not exist, was deleted, or was not sent through the API."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/conversations:
+    get:
+      operationId: listConversations
+      summary: Read the list of conversations
+      description: |
+        From the newest to the oldest, without the groups. It answers `403` until the user allows to read the history,
+        on the phone.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of conversations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationPage"
+        "400":
+          $ref: "#/components/responses/InvalidParameter"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/conversations/{id}/messages:
+    get:
+      operationId: listConversationMessages
+      summary: Read the SMS of a conversation
+      description: As `/v1/messages`, but only with the messages of one conversation.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Direction"
+        - $ref: "#/components/parameters/Status"
+        - $ref: "#/components/parameters/Since"
+        - $ref: "#/components/parameters/Before"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          $ref: "#/components/responses/Messages"
+        "400":
+          $ref: "#/components/responses/InvalidParameter"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`conversation_not_found`: it does not exist, or it is a group."
           content:
             application/problem+json:
               schema:
@@ -195,7 +293,69 @@ components:
       type: http
       scheme: bearer
       description: The token that the phone shows once, when it is created.
+  parameters:
+    Direction:
+      name: direction
+      in: query
+      schema:
+        type: string
+        enum: [incoming, outgoing]
+      example: outgoing
+    Status:
+      name: status
+      in: query
+      description: Only the outgoing messages with this status.
+      schema:
+        type: string
+        enum: [queued, sending, sent, delivered, failed, unknown]
+      example: failed
+    Since:
+      name: since
+      in: query
+      description: Only the messages of this date or later, in the format of RFC 3339.
+      schema:
+        type: string
+        format: date-time
+      example: "2026-01-31T18:00:00Z"
+    Before:
+      name: before
+      in: query
+      description: Only the messages before this date, in the format of RFC 3339.
+      schema:
+        type: string
+        format: date-time
+      example: "2026-02-01T00:00:00Z"
+    Limit:
+      name: limit
+      in: query
+      description: How many elements each page has.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+      example: 20
+    Cursor:
+      name: cursor
+      in: query
+      description: |
+        The `nextCursor` of the previous page. Repeat the same filters. Its content can change in any version.
+      schema:
+        type: string
+      example: MTc2OTg4MjQwMDAwMC04MTI
   responses:
+    Messages:
+      description: One page of messages.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MessagePage"
+    InvalidParameter:
+      description: "`invalid_parameter`: a parameter does not exist, is repeated or has a value that is not valid."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     Unauthorized:
       description: "`unauthorized`: the token is missing or is not valid."
       headers:
@@ -209,7 +369,7 @@ components:
     Forbidden:
       description: |
         `address_not_allowed`: the client is not in the local network. `host_not_allowed`: the `Host` header is not the
-        address that the phone shows.
+        address that the phone shows. `history_not_allowed`, only when reading the history: the user has not allowed it.
       content:
         application/problem+json:
           schema:
@@ -257,13 +417,31 @@ components:
     Message:
       type: object
       additionalProperties: false
-      required: [id, status, to, text, sim, parts, failure, acceptedAt, updatedAt]
+      required:
+        - id
+        - conversation
+        - direction
+        - status
+        - from
+        - to
+        - text
+        - sim
+        - parts
+        - failure
+        - acceptedAt
+        - updatedAt
       properties:
         id:
           type: string
+        conversation:
+          type: string
+          description: The identifier of its conversation.
+        direction:
+          type: string
+          enum: [incoming, outgoing]
         status:
           type: string
-          enum: [queued, sending, sent, delivered, failed, unknown]
+          enum: [queued, sending, sent, delivered, failed, unknown, received]
           description: |
             - `queued`: accepted. The phone will send it, or is waiting to try again.
             - `sending`: Android has it, without a result yet.
@@ -272,17 +450,24 @@ components:
             - `delivered`: the other phone has it.
             - `failed`: it was not sent, and the phone will not try again.
             - `unknown`: the phone could not know the result. It is never sent again automatically.
+            - `received`: it is an incoming message.
+        from:
+          type: [string, "null"]
+          description: |
+            Who sent an incoming message, as the phone received it: a number or a name. `null` if it is outgoing, or if
+            the phone does not know it.
         to:
-          type: string
+          type: [string, "null"]
+          description: Who receives an outgoing message. `null` if it is incoming.
         text:
           type: string
         sim:
           type: [integer, "null"]
           description: The slot of the SIM, or `null` if the phone could not know it.
         parts:
-          type: integer
+          type: [integer, "null"]
           minimum: 1
-          description: How many SMS the text uses.
+          description: How many SMS the text uses, or `null` if it is an incoming message.
         failure:
           type: [string, "null"]
           enum:
@@ -301,12 +486,52 @@ components:
         acceptedAt:
           type: string
           format: date-time
+          description: When the phone accepted or received the message.
           pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
         updatedAt:
           type: string
           format: date-time
           description: When the status changed for the last time.
           pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    MessagePage:
+      type: object
+      additionalProperties: false
+      required: [messages, nextCursor]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+        nextCursor:
+          $ref: "#/components/schemas/NextCursor"
+    ConversationPage:
+      type: object
+      additionalProperties: false
+      required: [conversations, nextCursor]
+      properties:
+        conversations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, number, unread, lastMessageAt]
+            properties:
+              id:
+                type: string
+              number:
+                type: [string, "null"]
+                description: The other person, as the phone has it. `null` if the phone does not know it.
+              unread:
+                type: boolean
+              lastMessageAt:
+                type: string
+                format: date-time
+                pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+        nextCursor:
+          $ref: "#/components/schemas/NextCursor"
+    NextCursor:
+      type: [string, "null"]
+      description: To read the next page, or `null` if this is the last one.
     Sims:
       type: object
       additionalProperties: false
@@ -344,13 +569,16 @@ components:
           type: string
           enum:
             - address_not_allowed
+            - conversation_not_found
             - destination_not_allowed
             - emergency_number
+            - history_not_allowed
             - host_not_allowed
             - idempotency_key_reused
             - internal_error
             - invalid_idempotency_key
             - invalid_json
+            - invalid_parameter
             - invalid_recipient
             - invalid_sim
             - invalid_text

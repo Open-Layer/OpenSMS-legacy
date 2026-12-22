@@ -4,6 +4,7 @@ This directory contains project-specific documentation.
 
 ## Contents
 
+- [API guide](api-guide.md)
 - [API contract](openapi.yaml)
 - [Architecture decisions](adr/README.md)
 - [Deployment and operations](../deploy/README.md)

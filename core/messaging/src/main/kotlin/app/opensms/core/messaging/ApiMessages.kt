@@ -2,12 +2,8 @@ package app.opensms.core.messaging
 
 import app.opensms.core.data.AcceptedMessage
 import app.opensms.core.data.AcceptedMessages
-import app.opensms.core.data.OutgoingRecord
-import app.opensms.core.data.OutgoingRepository
-import app.opensms.core.model.FailureReason
+import app.opensms.core.data.ApiActivity
 import app.opensms.core.model.MessageAddress
-import app.opensms.core.model.MessageStatus
-import app.opensms.core.model.OutgoingMessage
 import app.opensms.core.model.SimCard
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -37,25 +33,6 @@ class ApiRequest(
     val client: String,
     val key: String?,
 )
-
-/** A message that was sent through the API. As [ApiRequest], it is not a data class. */
-class ApiMessage internal constructor(
-    private val accepted: AcceptedMessage,
-    private val record: OutgoingRecord,
-    private val content: OutgoingMessage,
-) {
-    val id: String get() = accepted.id
-    val recipient: MessageAddress get() = content.recipient
-    val text: String get() = content.text
-    val simSlot: Int? get() = accepted.simSlot
-    val parts: Int get() = accepted.parts
-    val status: MessageStatus get() = record.status
-
-    /** Why the last attempt failed, also while the message waits for another one. */
-    val failure: FailureReason? get() = record.failure
-    val acceptedAt: Instant get() = Instant.ofEpochMilli(accepted.acceptedAt)
-    val updatedAt: Instant get() = Instant.ofEpochMilli(record.updatedAt)
-}
 
 sealed interface ApiResult {
     class Accepted(
@@ -101,7 +78,7 @@ class ApiOrigin internal constructor(
 )
 
 /**
- * The messages of the API. It only shows the ones that were sent through it.
+ * Sends the messages of the API. It only shows the ones that were sent through it. [ApiHistory] has the others.
  *
  * See docs/adr/0007-rest-api-contract-v1.md and docs/adr/0008-outbound-queue-and-delivery-status.md.
  */
@@ -110,7 +87,7 @@ class ApiMessages
     @Inject
     internal constructor(
         private val queue: SendQueue,
-        private val outgoing: OutgoingRepository,
+        private val history: ApiHistory,
         private val accepted: AcceptedMessages,
         private val sender: MessageSender,
         private val rules: SendRules,
@@ -120,7 +97,7 @@ class ApiMessages
         private val mutex = Mutex()
 
         /** What the clients sent, from the newest to the oldest. */
-        val activity: Flow<List<AcceptedMessage>> get() = accepted.activity
+        val activity: Flow<List<ApiActivity>> get() = accepted.activity
 
         fun sims(): List<SimCard> = sender.sims()
 
@@ -135,7 +112,8 @@ class ApiMessages
             }
 
         /** @return `null` if it does not exist or was not sent through the API. */
-        suspend fun find(id: String): ApiMessage? = accepted.find(id)?.takeIf { it.client != null }?.let { read(it) }
+        suspend fun find(id: String): ApiMessage? =
+            accepted.find(id)?.takeIf { it.client != null }?.let { history.read(it) }
 
         private suspend fun accept(
             request: ApiRequest,
@@ -166,16 +144,11 @@ class ApiMessages
         ): ApiResult =
             when {
                 previous.contentHash != origin.contentHash -> ApiResult.KeyReused
-                else -> read(previous)?.let(ApiResult::Repeated) ?: missing(previous)
+                else -> history.read(previous)?.let(ApiResult::Repeated) ?: missing(previous)
             }
 
         private suspend fun missing(message: AcceptedMessage): ApiResult =
-            if (outgoing.find(message.id) == null) ApiResult.Deleted else ApiResult.Unavailable
-
-        private suspend fun read(accepted: AcceptedMessage): ApiMessage? =
-            outgoing.find(accepted.id)?.let { record ->
-                outgoing.message(record)?.let { ApiMessage(accepted, record, it) }
-            }
+            if (history.isDeleted(message)) ApiResult.Deleted else ApiResult.Unavailable
 
         /** The key of the client protects it, because the text and the number could be guessed from a simple hash. */
         private fun ApiRequest.contentHash(): String? {

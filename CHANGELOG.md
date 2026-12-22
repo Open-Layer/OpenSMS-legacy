@@ -23,6 +23,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Settings screen, avatars, and the number of the SIM of each message on the phones that can have more than one.
 - Calling a number and adding it to the contacts from its conversation.
 - Writing an SMS to up to 10 people at once. Each one receives a separate message, and the screen shows the total.
+- History of SMS through the API, with filters and pages. It is off by default, and only the phone can allow it.
+- Status of each message in the activity of the API.
+- Guide of the API, in `docs/api-guide.md`.
 - API to send SMS, read their status and list the SIMs. `Idempotency-Key` prevents duplicates for 24 hours. The contract is in `docs/openapi.yaml`.
 - Limits for the messages of the API, by SIM, day and recipient, which only the phone can change. The API never sends to emergency numbers, and the user has to allow short codes and premium numbers.
 - Activity of the API: the address of each system that sent a message, and when.

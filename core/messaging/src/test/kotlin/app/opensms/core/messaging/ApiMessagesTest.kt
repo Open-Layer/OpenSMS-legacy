@@ -52,7 +52,7 @@ class ApiMessagesTest {
             val message = (api.send(request()) as ApiResult.Accepted).message
 
             assertEquals(MessageStatus.SENDING, message.status)
-            assertEquals("+15555550101" to "hello", message.recipient.value to message.text)
+            assertEquals("+15555550101" to "hello", message.address?.value to message.text)
             assertEquals(1, message.parts)
             assertEquals(now, message.acceptedAt)
             assertEquals(message.id, messaging.sent.single().id)
@@ -251,7 +251,9 @@ class ApiMessagesTest {
             now += Duration.ofMinutes(1)
             api.send(request(client = "192.168.1.9"))
 
-            assertEquals(listOf("192.168.1.9", "192.168.1.20"), api.activity.first().map { it.client })
+            val activity = api.activity.first()
+            assertEquals(listOf("192.168.1.9", "192.168.1.20"), activity.map { it.message.client })
+            assertEquals(List(2) { MessageStatus.SENDING }, activity.map { it.status })
         }
 
     private fun request(

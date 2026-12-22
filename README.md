@@ -2,7 +2,7 @@
 
 Open-source messaging app for Android that also works as an SMS and MMS gateway for your local network.
 
-> **Status:** in development. SMS and the API to send them work in development builds. There is no version to install yet, and MMS, webhooks and history through the API are missing.
+> **Status:** in development. SMS and the API to send and read them work in development builds. There is no version to install yet, and MMS and webhooks are missing.
 
 ## What v1 will include
 
@@ -22,7 +22,7 @@ curl http://192.168.1.20:8080/v1/messages \
   -d '{"to": "+15555550100", "text": "Your order is ready"}'
 ```
 
-[docs/openapi.yaml](docs/openapi.yaml) describes every request and answer.
+[docs/api-guide.md](docs/api-guide.md) explains how to use it step by step, with the status of the messages, the history, the limits and the errors. [docs/openapi.yaml](docs/openapi.yaml) describes every request and answer.
 
 ## Know before you use it
 

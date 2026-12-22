@@ -1,12 +1,9 @@
 package app.opensms.feature.gateway
 
-import app.opensms.core.messaging.ApiMessage
 import app.opensms.core.messaging.ApiMessages
 import app.opensms.core.messaging.ApiRequest
 import app.opensms.core.messaging.ApiResult
-import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageAddress
-import app.opensms.core.model.MessageStatus
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -22,9 +19,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import java.time.Instant
-import java.time.format.DateTimeFormatterBuilder
-import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 /** To send messages and to know what happened to them. The contract is in docs/openapi.yaml. */
@@ -32,11 +26,18 @@ internal class MessagesApi
     @Inject
     constructor(
         private val messages: ApiMessages,
+        private val history: HistoryApi,
     ) {
         fun install(route: Route) {
-            route.route("/v1/messages") { answer(HttpMethod.Post) { send(call) } }
-            route.route("/v1/messages/{id}") { answer(HttpMethod.Get) { read(call) } }
-            route.route("/v1/sims") { answer(HttpMethod.Get) { call.respond(sims()) } }
+            route.route("/v1/messages") {
+                answer(HttpMethod.Get to { history.messages(call) }, HttpMethod.Post to { send(call) })
+            }
+            route.route("/v1/messages/{id}") { answer(HttpMethod.Get to { read(call) }) }
+            route.route("/v1/conversations") { answer(HttpMethod.Get to { history.conversations(call) }) }
+            route.route("/v1/conversations/{id}/messages") {
+                answer(HttpMethod.Get to { history.conversation(call) })
+            }
+            route.route("/v1/sims") { answer(HttpMethod.Get to { call.respond(sims()) }) }
         }
 
         private suspend fun send(call: ApplicationCall) {
@@ -57,13 +58,13 @@ internal class MessagesApi
         }
 
         private suspend fun read(call: ApplicationCall) {
-            val message = call.parameters["id"]?.let { messages.find(it) }
+            val message = call.parameters["id"]?.let { messages.find(it) ?: history.find(it) }
             call.respond(
                 message?.toJson()
                     ?: throw Problem(
                         HttpStatusCode.NotFound,
                         "message_not_found",
-                        "There is no message with this identifier that was sent through the API",
+                        "There is no message with this identifier, or it was not sent through the API",
                     ),
             )
         }
@@ -175,52 +176,8 @@ private fun invalid(
     title: String,
 ) = Problem(HttpStatusCode.UnprocessableEntity, code, title)
 
-private fun ApiMessage.toJson() =
-    buildJsonObject {
-        put("id", id)
-        put("status", status.code())
-        put("to", recipient.value)
-        put("text", text)
-        put("sim", simSlot?.plus(1))
-        put("parts", parts)
-        put("failure", failure?.code())
-        put("acceptedAt", acceptedAt.toText())
-        put("updatedAt", updatedAt.toText())
-    }
-
-/** RFC 3339 in UTC, always with milliseconds. */
-private fun Instant.toText(): String = FORMAT.format(truncatedTo(ChronoUnit.MILLIS))
-
-private val FORMAT = DateTimeFormatterBuilder().appendInstant(MILLISECOND_DIGITS).toFormatter()
-
-/** The clients depend on these values, so they do not come from the names of the code. */
-private fun MessageStatus.code(): String =
-    when (this) {
-        MessageStatus.QUEUED -> "queued"
-        MessageStatus.SENDING -> "sending"
-        MessageStatus.SENT -> "sent"
-        MessageStatus.DELIVERED -> "delivered"
-        MessageStatus.FAILED -> "failed"
-        MessageStatus.UNKNOWN -> "unknown"
-    }
-
-private fun FailureReason.code(): String =
-    when (this) {
-        FailureReason.UNSPECIFIED -> "unspecified"
-        FailureReason.NO_SERVICE -> "no_service"
-        FailureReason.RADIO_OFF -> "radio_off"
-        FailureReason.SIM_UNAVAILABLE -> "sim_unavailable"
-        FailureReason.BLOCKED_DESTINATION -> "blocked_destination"
-        FailureReason.LIMIT_EXCEEDED -> "limit_exceeded"
-        FailureReason.INVALID_MESSAGE -> "invalid_message"
-        FailureReason.NOT_ALLOWED -> "not_allowed"
-        FailureReason.PARTIALLY_SENT -> "partially_sent"
-        FailureReason.ROLE_LOST -> "role_lost"
-    }
-
 private const val IDEMPOTENCY_KEY = "Idempotency-Key"
 private const val NULL_CHARACTER = '\u0000'
-private const val MILLISECOND_DIGITS = 3
 private val FIELDS = setOf("to", "text", "sim")
 private val KEY = Regex("[!-~]{1,255}")
 

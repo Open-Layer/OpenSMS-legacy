@@ -22,6 +22,10 @@ internal interface OutgoingDao {
     @Query("SELECT * FROM outgoing_message WHERE id = :id")
     suspend fun find(id: String): OutgoingRecord?
 
+    /** @param smsIds one page of messages at most, because SQLite limits how many it accepts. */
+    @Query("SELECT * FROM outgoing_message WHERE smsId IN (:smsIds)")
+    suspend fun ofSms(smsIds: Collection<Long>): List<OutgoingRecord>
+
     @Query("SELECT * FROM outgoing_message WHERE status = :status ORDER BY acceptedAt")
     suspend fun withStatus(status: MessageStatus): List<OutgoingRecord>
 
