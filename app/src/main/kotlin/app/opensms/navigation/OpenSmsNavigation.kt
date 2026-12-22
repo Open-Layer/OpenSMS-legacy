@@ -54,8 +54,10 @@ internal fun OpenSmsNavigation(
                 entry<NewMessage> { destination ->
                     NewMessageScreen(
                         recipients = destination.recipients,
+                        text = destination.text,
                         // From the conversation, the user goes back to the list.
-                        onOpen = { backStack[backStack.lastIndex] = Conversation(it, destination.text) },
+                        onOpen = { id, text -> backStack[backStack.lastIndex] = Conversation(id, text) },
+                        onSent = backStack::close,
                         onBack = backStack::close,
                     )
                 }

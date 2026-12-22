@@ -2,7 +2,6 @@ package app.opensms.core.data
 
 import android.content.Context
 import android.provider.Telephony.Sms
-import android.telephony.PhoneNumberUtils
 import app.opensms.core.model.Conversation
 import app.opensms.core.model.FoundMessage
 import app.opensms.core.model.Message
@@ -56,7 +55,7 @@ class MessageSearch
             text: String,
             all: List<Conversation>,
         ): List<Conversation> {
-            val people = contacts.search(text).map { it.number.value }
+            val people = contacts.search(text).map { it.number }
             val digits =
                 text.filter { it.isDigit() }.takeIf {
                     text.all { char ->
@@ -68,17 +67,10 @@ class MessageSearch
                     val value = recipient.value
                     value.contains(text.trim(), ignoreCase = true) ||
                         (!digits.isNullOrEmpty() && value.filter { it.isDigit() }.contains(digits)) ||
-                        (recipient.isNumber && people.any { sameNumber(it, value) })
+                        people.any { it.isSameNumber(recipient) }
                 }
             }
         }
-
-        // The number of a contact can have no country code. The alternative to this function requires Android 12.
-        @Suppress("DEPRECATION")
-        private fun sameNumber(
-            one: String,
-            other: String,
-        ): Boolean = PhoneNumberUtils.compare(one, other)
 
         private companion object {
             const val SEPARATORS = " +-()."

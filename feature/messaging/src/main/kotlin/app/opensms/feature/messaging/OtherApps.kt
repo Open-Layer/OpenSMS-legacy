@@ -20,9 +20,12 @@ internal fun Context.addContact(number: MessageAddress) =
             .putExtra(ContactsContract.Intents.Insert.PHONE, number.value),
     )
 
-private fun Context.open(intent: Intent) {
+private fun Context.open(intent: Intent) = guarded { startActivity(intent) }
+
+/** Tells the user if there is no app to open. */
+internal fun Context.guarded(open: () -> Unit) {
     try {
-        startActivity(intent)
+        open()
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(this, R.string.no_app, Toast.LENGTH_LONG).show()
     }

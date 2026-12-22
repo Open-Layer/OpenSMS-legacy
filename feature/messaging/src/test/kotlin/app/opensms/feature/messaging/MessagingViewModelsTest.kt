@@ -173,12 +173,35 @@ class MessagingViewModelsTest {
         runTest {
             contacts[ANA] = "Ana"
             contacts[LUIS] = "Luis"
-            val viewModel = NewMessageViewModel(messages, names)
+            val viewModel = NewMessageViewModel(messages, names, messaging.sender)
             viewModel.search("an")
 
             val found = viewModel.suggestions.first { it.isNotEmpty() }
 
             assertEquals(listOf(ContactNumber("Ana", MessageAddress(ANA))), found)
+        }
+
+    @Test
+    fun `each person receives a separate message`() =
+        runTest {
+            val viewModel = NewMessageViewModel(messages, names, messaging.sender)
+
+            val failed = viewModel.send(listOf(MessageAddress(ANA), MessageAddress(LUIS)), "hello")
+
+            assertEquals(emptyList<MessageAddress>(), failed)
+            assertEquals(listOf(ANA to "hello", LUIS to "hello"), messaging.sent.map { it.recipient.value to it.text })
+            assertEquals(2, conversations().state.ready { it.size == 2 }.size)
+        }
+
+    @Test
+    fun `the user knows who did not get the message`() =
+        runTest {
+            messaging.loseRole()
+            val viewModel = NewMessageViewModel(messages, names, messaging.sender)
+            val both = listOf(MessageAddress(ANA), MessageAddress(LUIS))
+
+            assertEquals(both, viewModel.send(both, "hello"))
+            assertEquals(0, messaging.sent.size)
         }
 
     @Test

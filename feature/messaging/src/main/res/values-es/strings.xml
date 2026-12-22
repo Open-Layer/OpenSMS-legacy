@@ -46,7 +46,7 @@
     <string name="failed_retry">Reintentar</string>
     <string name="new_message">Mensaje nuevo</string>
     <string name="new_message_recipient">Nombre o número</string>
-    <string name="new_message_number">Escribir a %1$s</string>
+    <string name="new_message_number">Añadir %1$s</string>
     <string name="contacts_search">Permitir el acceso a los contactos para buscar por nombre</string>
     <string name="send">Enviar</string>
     <string name="send_placeholder">Mensaje de texto</string>
@@ -94,6 +94,13 @@
     <string name="call">Llamar</string>
     <string name="contacts_add">Añadir a contactos</string>
     <string name="no_app">Ninguna app de este teléfono puede hacerlo.</string>
+    <string name="new_message_to">Para:</string>
+    <string name="new_message_from">De:</string>
+    <string name="new_message_pick">Elegir un contacto</string>
+    <string name="new_message_remove">Quitar</string>
+    <string name="new_message_limit">Puedes escribir a un máximo de %1$d personas.</string>
+    <string name="new_message_unknown">No está entre tus contactos. Escribe un número de teléfono.</string>
+    <string name="send_separately">Cada persona recibe su propio mensaje. En total, %1$d SMS.</string>
     <plurals name="send_parts">
         <item quantity="one">Usa %d SMS</item>
         <item quantity="many">Usa %d SMS</item>
