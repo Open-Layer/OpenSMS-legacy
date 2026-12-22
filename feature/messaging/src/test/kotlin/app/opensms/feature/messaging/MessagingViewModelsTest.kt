@@ -5,8 +5,10 @@ import android.content.ContentValues
 import android.provider.Telephony.Sms
 import androidx.test.core.app.ApplicationProvider
 import app.opensms.core.data.ContactNames
+import app.opensms.core.data.ConversationSims
 import app.opensms.core.data.FakeContacts
 import app.opensms.core.data.FakeMessageStore
+import app.opensms.core.data.MessageSearch
 import app.opensms.core.messaging.FakeMessaging
 import app.opensms.core.model.ContactNumber
 import app.opensms.core.model.MessageAddress
@@ -36,10 +38,11 @@ class MessagingViewModelsTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
     private val provider = FakeMessageStore.register()
     private val contacts = FakeContacts.register(application)
+    private val names = ContactNames(application)
     private val messaging = FakeMessaging(application)
     private val messages = messaging.repositories.messages
     private val notifications =
-        MessageNotifications(application, messages, ContactNames(application), messaging.sender)
+        MessageNotifications(application, messages, names, messaging.sender)
 
     @Before
     fun setMain() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -170,7 +173,7 @@ class MessagingViewModelsTest {
         runTest {
             contacts[ANA] = "Ana"
             contacts[LUIS] = "Luis"
-            val viewModel = NewMessageViewModel(messages, ContactNames(application))
+            val viewModel = NewMessageViewModel(messages, names)
             viewModel.search("an")
 
             val found = viewModel.suggestions.first { it.isNotEmpty() }
@@ -178,10 +181,58 @@ class MessagingViewModelsTest {
             assertEquals(listOf(ContactNumber("Ana", MessageAddress(ANA))), found)
         }
 
-    private fun conversations() = ConversationsViewModel(messages, ContactNames(application), notifications)
+    @Test
+    fun `it finds messages and conversations`() =
+        runTest {
+            contacts[ANA] = "Ana"
+            insertSms(ANA, date = 1)
+            insertSms(LUIS, date = 2, text = "Say hi to Ana")
+            val viewModel = SearchViewModel(messages, MessageSearch(application, names), names)
+            viewModel.results.launchIn(backgroundScope)
+            assertNull(viewModel.results.ready())
 
-    private fun conversation() =
-        ConversationViewModel(1, messages, ContactNames(application), messaging.sender, notifications)
+            viewModel.search("ana")
+
+            val found = checkNotNull(viewModel.results.ready { it != null })
+            assertEquals(listOf("Ana"), found.conversations.map { it.title })
+            assertEquals(
+                listOf(LUIS to "Say hi to Ana"),
+                found.messages.map { (it, item) -> item.title to it.message.text },
+            )
+        }
+
+    @Test
+    fun `an old message that was found is loaded with the ones after it`() =
+        runTest {
+            val total = ConversationViewModel.PAGE * 2
+            repeat(total) { insertSms(ANA, date = it.toLong()) }
+
+            val shown =
+                conversation(foundSmsId = 1)
+                    .state
+                    .ready()
+                    .messages
+
+            assertEquals(total, shown.size)
+        }
+
+    private fun conversations() =
+        ConversationsViewModel(
+            messages,
+            names,
+            ConversationDetails(names, ConversationSims(application), messaging.sender),
+            notifications,
+        )
+
+    private fun conversation(foundSmsId: Long? = null) =
+        ConversationViewModel(
+            1,
+            foundSmsId,
+            messages,
+            names,
+            messaging.sender,
+            notifications,
+        )
 
     private suspend fun <T> Flow<LoadState<T>>.ready(condition: (T) -> Boolean = { true }): T =
         (first { it is LoadState.Ready && condition(it.value) } as LoadState.Ready).value
@@ -189,11 +240,12 @@ class MessagingViewModelsTest {
     private fun insertSms(
         address: String,
         date: Long,
+        text: String = "hello",
     ) {
         val values =
             ContentValues().apply {
                 put(Sms.ADDRESS, address)
-                put(Sms.BODY, "hello")
+                put(Sms.BODY, text)
                 put(Sms.DATE, date)
             }
         application.contentResolver.insert(Sms.CONTENT_URI, values)

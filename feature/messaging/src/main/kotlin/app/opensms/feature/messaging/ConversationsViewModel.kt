@@ -22,6 +22,7 @@ internal class ConversationsViewModel
     constructor(
         private val messages: MessageRepository,
         private val contacts: ContactNames,
+        private val details: ConversationDetails,
         private val notifications: MessageNotifications,
     ) : ViewModel() {
         private val attempts = MutableStateFlow(0)
@@ -30,13 +31,11 @@ internal class ConversationsViewModel
         val state: StateFlow<LoadState<List<ConversationItem>>> =
             attempts
                 .flatMapLatest {
-                    combine(messages.conversations(), contacts.changes) { conversations, _ -> conversations }
-                        .withNames(contacts)
-                        .asLoadState()
+                    details
+                        .addTo(
+                            combine(messages.conversations(), contacts.changes) { conversations, _ -> conversations },
+                        ).asLoadState()
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_READY), LoadState.Loading)
-
-        private val _namesAllowed = MutableStateFlow(contacts.allowed)
-        val namesAllowed: StateFlow<Boolean> = _namesAllowed
 
         private val _notified = MutableStateFlow(notifications.enabled)
 
@@ -46,7 +45,6 @@ internal class ConversationsViewModel
         /** Android does not announce the changes of the permissions, so call it when the app is visible again. */
         fun checkAccess() {
             contacts.checkAccess()
-            _namesAllowed.value = contacts.allowed
             _notified.value = notifications.enabled
         }
 

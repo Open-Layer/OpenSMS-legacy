@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.clearText
@@ -31,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,16 +47,20 @@ import app.opensms.core.model.MessageId
 import app.opensms.core.model.MessageStatus
 import kotlinx.coroutines.launch
 
-/** @param text what another app wants to write. The user decides whether to send it. */
+/**
+ * @param text what another app wants to write. The user decides whether to send it.
+ * @param foundSmsId the message that the user was looking for, if any.
+ */
 @Composable
 fun ConversationScreen(
     conversationId: Long,
     text: String,
+    foundSmsId: Long?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel =
-        hiltViewModel<ConversationViewModel, ConversationViewModel.Factory> { it.create(conversationId) }
+        hiltViewModel<ConversationViewModel, ConversationViewModel.Factory> { it.create(conversationId, foundSmsId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sim by viewModel.sim.collectAsStateWithLifecycle()
     val newest =
@@ -95,6 +101,7 @@ fun ConversationScreen(
     }
     ConversationLayout(
         state = state,
+        found = foundSmsId?.let { MessageId(MessageId.Type.SMS, it) },
         onBack = onBack,
         onLoadMore = viewModel::loadMore,
         onRetry = viewModel::retry,
@@ -123,6 +130,7 @@ fun ConversationScreen(
 @Composable
 private fun ConversationLayout(
     state: LoadState<ConversationState>,
+    found: MessageId?,
     onBack: () -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
@@ -151,7 +159,7 @@ private fun ConversationLayout(
         when (state) {
             LoadState.Loading -> Box(Modifier.fillMaxSize())
             LoadState.Failed -> FailedNotice(onRetry, Modifier.padding(padding))
-            is LoadState.Ready -> MessageList(state.value.messages, padding, onLoadMore, onDelete, onSendAgain)
+            is LoadState.Ready -> MessageList(state.value, found, padding, onLoadMore, onDelete, onSendAgain)
         }
     }
     if (deleting) {
@@ -199,7 +207,22 @@ private fun ConversationBar(
             }
         },
         actions = {
+            val context = LocalContext.current
+            conversation?.recipient?.let { recipient ->
+                IconButton(onClick = { context.call(recipient) }) {
+                    Icon(painterResource(R.drawable.ic_call), stringResource(R.string.call))
+                }
+            }
             OverflowMenu { close ->
+                conversation?.unknownNumber?.let { number ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.contacts_add)) },
+                        onClick = {
+                            close()
+                            context.addContact(number)
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.delete_conversation)) },
                     onClick = {
@@ -214,13 +237,17 @@ private fun ConversationBar(
 
 @Composable
 private fun MessageList(
-    messages: List<Message>,
+    conversation: ConversationState,
+    found: MessageId?,
     padding: PaddingValues,
     onLoadMore: () -> Unit,
     onDelete: (MessageId) -> Unit,
     onSendAgain: (MessageId) -> Unit,
 ) {
-    val list = rememberLazyListState()
+    val messages = conversation.messages
+    val target = remember { messages.indexOfFirst { it.id == found } }
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = target.coerceAtLeast(0))
+    ShowInTheMiddle(list, target)
     val nearTheEnd by remember {
         derivedStateOf {
             val last =
@@ -233,8 +260,11 @@ private fun MessageList(
     LaunchedEffect(nearTheEnd, messages.size) { if (nearTheEnd) onLoadMore() }
     // The list keeps its position when there is a new message. It has to move if the user sent it, or was at the end.
     val newest = messages.firstOrNull()
+    var seen by rememberSaveable { mutableStateOf(newest?.id.toString()) }
     LaunchedEffect(newest?.id) {
-        if (list.firstVisibleItemIndex <= 1 || newest?.incoming == false) list.scrollToItem(0)
+        val id = newest?.id.toString()
+        if (id != seen && (list.firstVisibleItemIndex <= 1 || newest?.incoming == false)) list.scrollToItem(0)
+        seen = id
     }
 
     LazyColumn(
@@ -248,10 +278,25 @@ private fun MessageList(
                 message = message,
                 // The list starts at the bottom, so the next message is the previous one in time.
                 previousDate = messages.getOrNull(index + 1)?.date,
+                sim = conversation.sims[message.subscriptionId],
+                found = message.id == found,
                 onDelete = { onDelete(message.id) },
                 onSendAgain = { onSendAgain(message.id) },
             )
         }
+    }
+}
+
+/** Shows some of the messages that came after the one that was found. Only once, because the user can scroll. */
+@Composable
+private fun ShowInTheMiddle(
+    list: LazyListState,
+    target: Int,
+) {
+    var done by rememberSaveable { mutableStateOf(target < 0) }
+    LaunchedEffect(list) {
+        if (!done) list.scrollToItem(target, scrollOffset = -list.layoutInfo.viewportSize.height / 2)
+        done = true
     }
 }
 
@@ -269,7 +314,8 @@ private fun ConversationScreenPreview() {
     val number = MessageAddress("+15555550100")
     MaterialTheme {
         ConversationLayout(
-            state = LoadState.Ready(ConversationState("Ana", number.value, messages, number)),
+            state = LoadState.Ready(ConversationState("Ana", number.value, messages, recipient = number)),
+            found = null,
             onBack = {},
             onLoadMore = {},
             onRetry = {},

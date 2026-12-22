@@ -28,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -67,6 +69,17 @@ internal fun FailedNotice(
     Notice(R.string.failed_title, R.string.failed_body, modifier) {
         Button(onClick = onRetry) { Text(stringResource(R.string.failed_retry)) }
     }
+}
+
+/** The title of a group in a list. */
+@Composable
+internal fun Section(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier.semantics { heading() }.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp),
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleSmall,
+    )
 }
 
 /** @param items receives a function that closes the menu. */

@@ -28,10 +28,7 @@ internal fun rememberContactsRequest(): () -> Unit {
             title = R.string.contacts_settings_title,
             body = R.string.contacts_settings_body,
             confirm = R.string.role_settings,
-            onConfirm = {
-                val app = Uri.fromParts("package", context.packageName, null)
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
-            },
+            onConfirm = context::openAppSettings,
             onDismiss = { settings = false },
         )
     }
@@ -50,6 +47,11 @@ internal fun rememberNotificationsRequest(): () -> Unit {
         val granted = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
         if (granted) context.openNotificationSettings() else request()
     }
+}
+
+internal fun Context.openAppSettings() {
+    val app = Uri.fromParts("package", packageName, null)
+    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
 }
 
 private fun Context.openNotificationSettings() {

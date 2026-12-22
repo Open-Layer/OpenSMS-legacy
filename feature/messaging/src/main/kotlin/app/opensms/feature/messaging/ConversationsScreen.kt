@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -23,15 +24,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,42 +56,43 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.opensms.core.model.Conversation
 import app.opensms.core.model.MessageAddress
+import app.opensms.core.model.SimCard
 
 @Composable
 fun ConversationsScreen(
     onOpen: (conversationId: Long) -> Unit,
     onWrite: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = hiltViewModel<ConversationsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val namesAllowed by viewModel.namesAllowed.collectAsStateWithLifecycle()
     val notified by viewModel.notified.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.checkAccess() }
     ConversationsLayout(
         state = state,
         onOpen = onOpen,
         onWrite = onWrite,
+        onSearch = onSearch,
+        onSettings = onSettings,
         onDelete = viewModel::delete,
         onRetry = viewModel::retry,
-        onShowNames = rememberContactsRequest().takeUnless { namesAllowed },
         onNotify = rememberNotificationsRequest().takeUnless { notified },
         modifier = modifier,
     )
 }
 
-/**
- * @param onShowNames `null` if the names are already allowed.
- * @param onNotify `null` if the notifications are already on.
- */
+/** @param onNotify `null` if the notifications are already on. */
 @Composable
 private fun ConversationsLayout(
     state: LoadState<List<ConversationItem>>,
     onOpen: (Long) -> Unit,
     onWrite: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
     onDelete: (Long) -> Unit,
     onRetry: () -> Unit,
-    onShowNames: (() -> Unit)?,
     onNotify: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -101,7 +102,7 @@ private fun ConversationsLayout(
         modifier = modifier,
         topBar = {
             Column {
-                ConversationsBar(onShowNames)
+                ConversationsBar(onSearch, onSettings)
                 if (onNotify != null && !silent) NotificationsOff(onNotify, onDismiss = { silent = true })
             }
         },
@@ -144,25 +145,44 @@ private fun ConversationsLayout(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** It looks like a text field, but the search has its own screen. */
 @Composable
-private fun ConversationsBar(onShowNames: (() -> Unit)?) {
-    TopAppBar(
-        title = { Text(stringResource(R.string.conversations_title)) },
-        actions = {
-            if (onShowNames != null) {
-                OverflowMenu { close ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.contacts_show)) },
-                        onClick = {
-                            close()
-                            onShowNames()
-                        },
-                    )
+private fun ConversationsBar(
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    // The conversations scroll below it.
+    Surface {
+        Surface(
+            onClick = onSearch,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                    ).padding(horizontal = 16.dp, vertical = 8.dp),
+            shape = CircleShape,
+            color = colors.surfaceContainerHigh,
+        ) {
+            Row(
+                modifier = Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = colors.onSurfaceVariant)
+                Text(
+                    text = stringResource(R.string.search),
+                    modifier = Modifier.weight(1f),
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                IconButton(onClick = onSettings) {
+                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 /** Without notifications, the user could miss messages. */
@@ -239,6 +259,7 @@ private fun ConversationRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Avatar(item.contactName, item.conversation.id.toString())
             ConversationText(item, Modifier.weight(1f))
             if (unread) Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
         }
@@ -278,14 +299,17 @@ private fun ConversationText(
                 style = MaterialTheme.typography.labelMedium,
             )
         }
-        Text(
-            text = conversation.snippet ?: stringResource(R.string.message_mms),
-            color = if (conversation.unread) colors.onSurface else colors.onSurfaceVariant,
-            fontWeight = weight,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (item.sim != null) SimBadge(item.sim, Modifier.padding(top = 2.dp))
+            Text(
+                text = conversation.snippet ?: stringResource(R.string.message_mms),
+                color = if (conversation.unread) colors.onSurface else colors.onSurfaceVariant,
+                fontWeight = weight,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
 }
 
@@ -295,12 +319,16 @@ private fun ConversationsScreenPreview() {
     val conversation = Conversation(1, listOf(MessageAddress("+15555550100")), "See you at five", 0, unread = true)
     MaterialTheme {
         ConversationsLayout(
-            state = LoadState.Ready(listOf(ConversationItem(conversation, "Ana", "+15555550100"))),
+            state =
+                LoadState.Ready(
+                    listOf(ConversationItem(conversation, "Ana", "+15555550100", SimCard(1, 2, "Work"))),
+                ),
             onOpen = {},
             onWrite = {},
+            onSearch = {},
+            onSettings = {},
             onDelete = {},
             onRetry = {},
-            onShowNames = {},
             onNotify = {},
         )
     }

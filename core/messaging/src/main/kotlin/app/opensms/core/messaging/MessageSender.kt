@@ -26,6 +26,10 @@ class MessageSender
         /** The SIMs that can send now. */
         fun sims(): List<SimCard> = simCards.active()
 
+        /** To show the SIM of each message, by its Android identifier. It is empty if the phone can only have one. */
+        fun simsByIdentifier(): Map<Int, SimCard> =
+            if (simCards.multiple) sims().associateBy { it.subscriptionId } else emptyMap()
+
         /** The SIM that is used if the user does not choose another one. */
         fun defaultSim(): SimCard? = simCards.default()
 

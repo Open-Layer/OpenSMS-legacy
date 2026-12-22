@@ -6,9 +6,12 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,10 +22,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,13 +43,21 @@ import app.opensms.core.model.FailureReason
 import app.opensms.core.model.Message
 import app.opensms.core.model.MessageId
 import app.opensms.core.model.MessageStatus
+import app.opensms.core.model.SimCard
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** @param previousDate date of the message above, or `null` if this is the first one. */
+/**
+ * @param previousDate date of the message above, or `null` if this is the first one.
+ * @param sim the one that received or sent the message, if the phone can have several.
+ * @param found whether the user was looking for this message.
+ */
 @Composable
 internal fun MessageBubble(
     message: Message,
     previousDate: Long?,
+    sim: SimCard?,
+    found: Boolean,
     onDelete: () -> Unit,
     onSendAgain: () -> Unit,
 ) {
@@ -65,15 +78,21 @@ internal fun MessageBubble(
         }
         val side = if (message.incoming) Alignment.Start else Alignment.End
         Column(Modifier.align(side).fillMaxWidth(WIDTH), horizontalAlignment = side) {
-            Bubble(message, onDelete)
+            Bubble(message, found, onDelete)
             val failed = message.status == MessageStatus.FAILED || message.status == MessageStatus.UNKNOWN
-            Text(
-                text = listOfNotNull(time, message.statusText()).joinToString(" · "),
+            Row(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall,
-                textAlign = if (message.incoming) TextAlign.Start else TextAlign.End,
-            )
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (sim != null) SimBadge(sim)
+                Text(
+                    text = listOfNotNull(time, message.statusText()).joinToString(" · "),
+                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = if (message.incoming) TextAlign.Start else TextAlign.End,
+                )
+            }
             if (failed && message.id.type == MessageId.Type.SMS) SendAgainButton(message, onSendAgain)
         }
     }
@@ -109,12 +128,16 @@ private val Message.couldHaveArrived: Boolean
 @Composable
 private fun Bubble(
     message: Message,
+    found: Boolean,
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(18.dp)
     val colors = MaterialTheme.colorScheme
+    val marked = rememberMarked(found)
+    val usual = if (message.incoming) colors.surfaceContainerHighest else colors.primaryContainer
+    val color by animateColorAsState(if (marked) colors.tertiaryContainer else usual, label = "bubble")
     Box {
         Surface(
             modifier =
@@ -124,7 +147,7 @@ private fun Bubble(
                     onLongClick = { menu = true },
                 ),
             shape = shape,
-            color = if (message.incoming) colors.surfaceContainerHighest else colors.primaryContainer,
+            color = color,
         ) {
             Text(
                 text = message.text ?: stringResource(R.string.message_mms_pending),
@@ -162,6 +185,19 @@ private fun Bubble(
             onDismiss = { deleting = false },
         )
     }
+}
+
+/** The message that the user was looking for stands out for a moment. */
+@Composable
+private fun rememberMarked(found: Boolean): Boolean {
+    var marked by rememberSaveable { mutableStateOf(found) }
+    if (marked) {
+        LaunchedEffect(Unit) {
+            delay(MARKED)
+            marked = false
+        }
+    }
+    return marked
 }
 
 @Composable
@@ -216,3 +252,6 @@ private fun FailureReason?.text(): Int =
 
 /** Part of the width that a message can use, so that the side it is on is clear. */
 private const val WIDTH = 0.82f
+
+/** How long a message that was found stands out, in milliseconds. */
+private const val MARKED = 2_500L
