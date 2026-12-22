@@ -17,4 +17,4 @@ This directory contains project-specific documentation.
 - Do not document unapproved features as implemented or supported.
 - Never include production credentials, customer data or secrets.
 
-The architecture and technology stack are pending maintainer approval.
+The v1 architecture and technology stack are approved and recorded in the [ADRs](adr/README.md). There is no application code yet.

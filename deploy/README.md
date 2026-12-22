@@ -1,6 +1,6 @@
 # Deployment and Operations
 
-The deployment architecture and supported environments are pending maintainer approval.
+OpenSMS is an Android app without a server component. It will be distributed through Google Play and GitHub Releases, as described in [ADR 0013](../docs/adr/0013-distribution-and-signing.md). No release is available yet.
 
 Before publishing deployment instructions, document and verify:
 
