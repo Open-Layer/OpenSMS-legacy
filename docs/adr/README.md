@@ -58,4 +58,4 @@ Link related ADRs when applicable.
 | [0012](0012-abuse-prevention-and-rate-limiting.md) | Abuse prevention and rate limiting | Accepted |
 | [0013](0013-distribution-and-signing.md) | Distribution, signing and release process | Accepted |
 | [0014](0014-testing-strategy-and-ci.md) | Testing strategy and CI | Accepted |
-| [0015](0015-http-server-library.md) | HTTP server library | Proposed |
+| [0015](0015-http-server-library.md) | HTTP server library | Accepted |

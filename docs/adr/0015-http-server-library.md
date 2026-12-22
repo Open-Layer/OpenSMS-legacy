@@ -1,6 +1,6 @@
 # 0015 — HTTP server library
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Related issue: [#8](https://github.com/Open-Layer/OpenSMS/issues/8)
 
@@ -16,18 +16,27 @@ The API runs inside the app ([ADR 0005](0005-connectivity-model.md)) and needs a
 
 ## Decision
 
-The maintainer chose Ktor server, subject to a short technical test. This ADR stays as proposed until the test confirms the following on Android 10 and Android 16:
+The API uses Ktor server with the CIO engine.
 
-- The server starts, answers requests and stops correctly inside the foreground service.
-- It keeps working with the screen off.
-- Memory use is acceptable on a low-end device.
-- It works in a release build with code shrinking enabled.
+The maintainer chose Ktor subject to a technical test, which ran on 2026-12-22 with Ktor 3.6.3. It used a temporary app, outside this repository, with a `specialUse` foreground service, bearer authentication, JSON and a body size limit. All the results come from a release build with code shrinking enabled.
 
-The result and the chosen engine are recorded here, and the status changes to accepted. If the test fails, a new option is proposed in the related issue.
+| Check | Android 10 emulator | Android 16 emulator | Xiaomi M2103K19G, 4 GB, Android 13 |
+|---|---|---|---|
+| First start | 218 ms | 225 ms | 265 ms |
+| Load, 10 clients at once | 3,000 requests, no errors | 1,500 requests, no errors | 1,000 requests, no errors |
+| Memory (PSS) added by the server, before the load | 19 MB | 19 MB | 26 MB |
+| Repeated start and stop, port in use | Correct | Correct | Correct |
+| 5 minutes with the screen off | 150 requests, no errors, 39 MB in total | 149 requests, no errors, 26 MB in total | 150 requests, no errors, 51 MB in total |
+
+The emulators were limited to 2 CPU cores, with 2 GB of memory on Android 10 and 2.5 GB on Android 16. The screen-off test ran in forced idle mode on the emulators. The phone was connected by USB and charging, so it did not enter idle mode.
 
 ## Consequences
 
-- Nothing that depends on a specific server library may be merged until this ADR is accepted.
+- Release builds need the rule `-dontwarn java.lang.management.**`, because Ktor refers to classes that Android does not include.
+- Code shrinking renames classes, so API errors must use fixed codes and never class names.
+- When the port is in use, the start fails with `BindException`, so the app can report it as [ADR 0005](0005-connectivity-model.md) requires.
+- The CIO engine supports neither HTTP/2 nor HTTPS. Adding HTTPS later would require another engine, with a new test.
+- The test did not cover a real Wi-Fi network, long periods or the battery restrictions of each manufacturer. They must be checked on real devices before the first release.
 - TLS support is not a selection criterion, because the API uses HTTP ([ADR 0006](0006-api-authentication-and-transport.md)).
 
 ## Supersedes / Superseded by

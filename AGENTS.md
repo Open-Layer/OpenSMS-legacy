@@ -72,8 +72,6 @@ yet.
 
 Still pending:
 
-- HTTP server library, until its technical test passes
-  (docs/adr/0015-http-server-library.md).
 - Devices and carriers for MMS validation.
 - Text of the privacy policy.
 
