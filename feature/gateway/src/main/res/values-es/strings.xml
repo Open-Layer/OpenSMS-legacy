@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gateway_section">Otros sistemas</string>
+    <string name="gateway_title">API en la red local</string>
+    <string name="gateway_on">Activada</string>
+    <string name="gateway_off">Desactivada</string>
+    <string name="gateway_enable">Activar la API</string>
+    <string name="gateway_enable_detail">Tus propios sistemas pueden usar este teléfono desde la misma red.</string>
+    <string name="gateway_connection">Conexión</string>
+    <string name="gateway_address">Dirección</string>
+    <string name="gateway_copy">Copiar</string>
+    <string name="gateway_starting">Iniciando…</string>
+    <string name="gateway_no_network">Conecta el teléfono a una red Wi-Fi. La API se iniciará sola.</string>
+    <string name="gateway_port_in_use">Otra app está usando el puerto %1$d. Elige otro puerto.</string>
+    <string name="gateway_failed">La API no se pudo iniciar. Desactívala y vuelve a activarla.</string>
+    <string name="gateway_port">Puerto</string>
+    <string name="gateway_port_range">De %1$d a %2$d</string>
+    <string name="gateway_save">Guardar</string>
+    <string name="gateway_cancel">Cancelar</string>
+    <string name="gateway_back">Atrás</string>
+    <string name="gateway_vpn">Permitir conexiones por VPN</string>
+    <string name="gateway_vpn_detail">Para usar la API desde fuera de tu red, sin exponerla a internet.</string>
+    <string name="gateway_keep">Mantenerla activa</string>
+    <string name="gateway_boot">Iniciar al encender el teléfono</string>
+    <string name="gateway_boot_detail">Recomendado si usas este teléfono solo para la API.</string>
+    <string name="gateway_battery">Evita que Android la detenga</string>
+    <string name="gateway_battery_xiaomi">Xiaomi detiene las apps que no estás usando. En los ajustes de OpenSMS, activa el inicio automático y elige Sin restricciones en el ahorro de batería.</string>
+    <string name="gateway_battery_samsung">Samsung suspende las apps que no estás usando. En los ajustes de batería, añade OpenSMS a las apps que nunca se suspenden.</string>
+    <string name="gateway_battery_huawei">En los ajustes de batería, abre Inicio de aplicaciones, gestiona OpenSMS manualmente y permite que se inicie y funcione en segundo plano.</string>
+    <string name="gateway_battery_oppo">En los ajustes de batería de OpenSMS, permite que se inicie sola y que funcione en segundo plano.</string>
+    <string name="gateway_battery_other">En los ajustes de batería, elige no optimizar OpenSMS.</string>
+    <string name="gateway_battery_open">Abrir ajustes de batería</string>
+    <string name="gateway_channel">API en la red local</string>
+    <string name="gateway_notification">La API está activada</string>
+    <string name="gateway_turn_off">Desactivar</string>
+</resources>

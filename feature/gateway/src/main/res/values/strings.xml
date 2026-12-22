@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gateway_section">Other systems</string>
+    <string name="gateway_title">Local network API</string>
+    <string name="gateway_on">On</string>
+    <string name="gateway_off">Off</string>
+    <string name="gateway_enable">Turn on the API</string>
+    <string name="gateway_enable_detail">Your own systems can use this phone from the same network.</string>
+    <string name="gateway_connection">Connection</string>
+    <string name="gateway_address">Address</string>
+    <string name="gateway_copy">Copy</string>
+    <string name="gateway_starting">Starting…</string>
+    <string name="gateway_no_network">Connect the phone to a Wi-Fi network. The API will start by itself.</string>
+    <string name="gateway_port_in_use">Another app is using port %1$d. Choose another port.</string>
+    <string name="gateway_failed">The API could not start. Turn it off and on again.</string>
+    <string name="gateway_port">Port</string>
+    <string name="gateway_port_range">From %1$d to %2$d</string>
+    <string name="gateway_save">Save</string>
+    <string name="gateway_cancel">Cancel</string>
+    <string name="gateway_back">Back</string>
+    <string name="gateway_vpn">Allow VPN connections</string>
+    <string name="gateway_vpn_detail">To use the API from outside your network, without exposing it to the internet.</string>
+    <string name="gateway_keep">Keep it running</string>
+    <string name="gateway_boot">Start when the phone turns on</string>
+    <string name="gateway_boot_detail">Recommended if you use this phone only for the API.</string>
+    <string name="gateway_battery">Prevent Android from stopping it</string>
+    <string name="gateway_battery_xiaomi">Xiaomi stops the apps that you are not using. In the settings of OpenSMS, turn on Autostart and choose No restrictions in Battery saver.</string>
+    <string name="gateway_battery_samsung">Samsung puts to sleep the apps that you are not using. In the battery settings, add OpenSMS to the apps that never sleep.</string>
+    <string name="gateway_battery_huawei">In the battery settings, open App launch, manage OpenSMS manually and allow it to start and to run in the background.</string>
+    <string name="gateway_battery_oppo">In the battery settings of OpenSMS, allow it to start by itself and to work in the background.</string>
+    <string name="gateway_battery_other">In the battery settings, choose not to optimize OpenSMS.</string>
+    <string name="gateway_battery_open">Open battery settings</string>
+    <string name="gateway_channel">Local network API</string>
+    <string name="gateway_notification">The API is on</string>
+    <string name="gateway_turn_off">Turn off</string>
+</resources>

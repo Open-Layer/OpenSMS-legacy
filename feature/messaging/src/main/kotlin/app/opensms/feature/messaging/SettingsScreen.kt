@@ -27,12 +27,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** @param version the one of the app. */
+/**
+ * @param version the one of the app.
+ * @param gateway the settings of the API, which are in another module.
+ */
 @Composable
 fun SettingsScreen(
     version: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    gateway: @Composable () -> Unit,
 ) {
     val viewModel = hiltViewModel<SettingsViewModel>()
     val access by viewModel.access.collectAsStateWithLifecycle()
@@ -47,6 +51,7 @@ fun SettingsScreen(
         // Only Android can take the permission away.
         onContacts = { if (access.contacts) context.openAppSettings() else askForContacts() },
         modifier = modifier,
+        gateway = gateway,
     )
 }
 
@@ -59,6 +64,7 @@ private fun SettingsLayout(
     onNotifications: () -> Unit,
     onContacts: () -> Unit,
     modifier: Modifier = Modifier,
+    gateway: @Composable () -> Unit,
 ) {
     Scaffold(
         modifier = modifier,
@@ -77,6 +83,7 @@ private fun SettingsLayout(
             Section(stringResource(R.string.settings_messages))
             Setting(stringResource(R.string.settings_notifications), access.notifications.label(), onNotifications)
             Setting(stringResource(R.string.settings_contacts), access.contacts.label(), onContacts)
+            gateway()
             Section(stringResource(R.string.settings_about))
             Setting(stringResource(R.string.settings_version), version)
         }
@@ -118,6 +125,6 @@ private fun SettingsScreenPreview() {
             onBack = {},
             onNotifications = {},
             onContacts = {},
-        )
+        ) {}
     }
 }

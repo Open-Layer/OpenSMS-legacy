@@ -36,6 +36,8 @@ Debug builds use a simulated transport and do not send real messages. To build o
 
 The app can already replace the default messaging app for SMS, but MMS are lost. Do not use it on your main phone.
 
+On Android 10, restart the phone if you update a development build that did not have the API. Android does not give network access to it until then.
+
 ## Documentation
 
 - [Architecture decisions](docs/adr/README.md)
