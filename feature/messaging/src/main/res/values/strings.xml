@@ -3,4 +3,19 @@
     <string name="conversations_title">Messages</string>
     <string name="conversations_pending_title">OpenSMS is in development</string>
     <string name="conversations_pending_body">This version cannot read or send messages yet.</string>
+    <string name="role_title">Use OpenSMS for your messages</string>
+    <string name="role_body">To receive, send and show your messages, OpenSMS must be the default messaging app.</string>
+    <string name="role_missing_title">OpenSMS is not your messaging app</string>
+    <string name="role_missing_body">Until you choose it as the default one, it cannot receive, send or show your messages.</string>
+    <string name="role_rcs_title">RCS chats are not available</string>
+    <string name="role_rcs_body">Android does not offer them to other apps. If you use them now, turn them off in your current app first, or you could miss messages.</string>
+    <string name="role_messages_title">Your messages stay on the phone</string>
+    <string name="role_messages_body">You can go back to another app at any time without losing them.</string>
+    <string name="role_pending_title">This is a development version</string>
+    <string name="role_pending_body">It does not save the messages that arrive while it is the default app. Do not use it on your main phone.</string>
+    <string name="role_request">Set as default app</string>
+    <string name="role_settings_body">If Android does not ask you, open the settings and choose OpenSMS as the SMS app.</string>
+    <string name="role_settings">Open settings</string>
+    <string name="role_unavailable_title">OpenSMS cannot be used here</string>
+    <string name="role_unavailable_body">This phone or profile does not allow changing the messaging app.</string>
 </resources>

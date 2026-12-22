@@ -12,6 +12,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Architecture decision records for v1.
 - Apache-2.0 license.
 - Android project skeleton with its modules, automated checks and a simulated message transport.
+- Screen that requests the default messaging role and explains its limits. Only debug builds show it for now.
 
 ### Changed
 
