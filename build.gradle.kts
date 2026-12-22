@@ -21,14 +21,20 @@ dependencies {
     detekt(libs.detekt.cli)
 }
 
-val kotlinFiles = listOf("**/*.kt", "**/*.kts", "!**/build/**", "!**/.gradle/**")
+// Gradle lists the files because it does not enter the build folders. Other tasks may be writing there at that moment.
+val kotlinFiles =
+    fileTree(layout.projectDirectory) {
+        include("**/*.kt", "**/*.kts")
+        exclude("**/build/**", "**/.*/**")
+    }
 
 val ktlintCheck by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Checks the format of the Kotlin code."
     classpath = ktlint
     mainClass = "com.pinterest.ktlint.Main"
-    args(kotlinFiles)
+    val files: FileTree = kotlinFiles
+    argumentProviders.add { files.map { it.path } }
 }
 
 tasks.register<JavaExec>("ktlintFormat") {
@@ -37,7 +43,9 @@ tasks.register<JavaExec>("ktlintFormat") {
     classpath = ktlint
     mainClass = "com.pinterest.ktlint.Main"
     jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-    args(listOf("--format") + kotlinFiles)
+    args("--format")
+    val files: FileTree = kotlinFiles
+    argumentProviders.add { files.map { it.path } }
 }
 
 val detektCheck by tasks.registering(JavaExec::class) {
@@ -46,16 +54,14 @@ val detektCheck by tasks.registering(JavaExec::class) {
     classpath = detekt
     mainClass = "io.gitlab.arturbosch.detekt.cli.Main"
     args(
-        "--input",
-        layout.projectDirectory.asFile.path,
-        "--excludes",
-        "**/build/**,**/.gradle/**",
         "--config",
         layout.projectDirectory
             .file("config/detekt.yml")
             .asFile.path,
         "--build-upon-default-config",
     )
+    val files: FileTree = kotlinFiles
+    argumentProviders.add { listOf("--input", files.joinToString(",") { it.path }) }
 }
 
 val checkSmsBoundary by tasks.registering(SmsBoundaryCheck::class) {
