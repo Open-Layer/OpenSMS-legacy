@@ -38,6 +38,8 @@ class MessagingViewModelsTest {
     private val contacts = FakeContacts.register(application)
     private val messaging = FakeMessaging(application)
     private val messages = messaging.repositories.messages
+    private val notifications =
+        MessageNotifications(application, messages, ContactNames(application), messaging.sender)
 
     @Before
     fun setMain() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -176,10 +178,10 @@ class MessagingViewModelsTest {
             assertEquals(listOf(ContactNumber("Ana", MessageAddress(ANA))), found)
         }
 
-    private fun conversations() = ConversationsViewModel(messages, ContactNames(application))
+    private fun conversations() = ConversationsViewModel(messages, ContactNames(application), notifications)
 
     private fun conversation() =
-        ConversationViewModel(conversationId = 1, messages, ContactNames(application), messaging.sender)
+        ConversationViewModel(1, messages, ContactNames(application), messaging.sender, notifications)
 
     private suspend fun <T> Flow<LoadState<T>>.ready(condition: (T) -> Boolean = { true }): T =
         (first { it is LoadState.Ready && condition(it.value) } as LoadState.Ready).value

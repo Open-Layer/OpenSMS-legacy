@@ -18,6 +18,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Persistent queue that keeps the status of each message, retries only the failures that cannot duplicate it, and continues after a reboot.
 - Conversations with their messages and, if the user allows it, the names of the contacts. Messages and conversations can be deleted.
 - Writing SMS to a contact or a number, with SIM selection, the number of parts, and the option to send a failed message again. Other apps and links can open this screen.
+- Notifications of new messages, one for each conversation, to answer or mark as read without opening the app. The lock screen hides their content if the user chooses it in Android.
 
 ### Changed
 

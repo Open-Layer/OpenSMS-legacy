@@ -37,8 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.opensms.core.model.Message
@@ -70,7 +68,10 @@ fun ConversationScreen(
         if (newest != null) viewModel.markRead()
         onPauseOrDispose {}
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.checkSims() }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onVisible(true)
+        onPauseOrDispose { viewModel.onVisible(false) }
+    }
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -141,7 +142,7 @@ private fun ConversationLayout(
             when {
                 conversation == null -> Unit
                 conversation.recipient != null -> input()
-                conversation.recipients.size > 1 -> NoInput(R.string.send_group)
+                conversation.group -> NoInput(R.string.send_group)
                 else -> NoInput(R.string.send_no_answer)
             }
         },
@@ -268,7 +269,7 @@ private fun ConversationScreenPreview() {
     val number = MessageAddress("+15555550100")
     MaterialTheme {
         ConversationLayout(
-            state = LoadState.Ready(ConversationState("Ana", number.value, messages, listOf(number))),
+            state = LoadState.Ready(ConversationState("Ana", number.value, messages, number)),
             onBack = {},
             onLoadMore = {},
             onRetry = {},

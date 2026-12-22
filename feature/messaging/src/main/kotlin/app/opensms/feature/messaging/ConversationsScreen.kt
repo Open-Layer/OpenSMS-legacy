@@ -7,12 +7,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -23,7 +28,9 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,7 +66,8 @@ fun ConversationsScreen(
     val viewModel = hiltViewModel<ConversationsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val namesAllowed by viewModel.namesAllowed.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.checkNames() }
+    val notified by viewModel.notified.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.checkAccess() }
     ConversationsLayout(
         state = state,
         onOpen = onOpen,
@@ -67,12 +75,15 @@ fun ConversationsScreen(
         onDelete = viewModel::delete,
         onRetry = viewModel::retry,
         onShowNames = rememberContactsRequest().takeUnless { namesAllowed },
+        onNotify = rememberNotificationsRequest().takeUnless { notified },
         modifier = modifier,
     )
 }
 
-/** @param onShowNames `null` if the names are already allowed. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * @param onShowNames `null` if the names are already allowed.
+ * @param onNotify `null` if the notifications are already on.
+ */
 @Composable
 private fun ConversationsLayout(
     state: LoadState<List<ConversationItem>>,
@@ -81,28 +92,18 @@ private fun ConversationsLayout(
     onDelete: (Long) -> Unit,
     onRetry: () -> Unit,
     onShowNames: (() -> Unit)?,
+    onNotify: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    var silent by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.conversations_title)) },
-                actions = {
-                    if (onShowNames != null) {
-                        OverflowMenu { close ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.contacts_show)) },
-                                onClick = {
-                                    close()
-                                    onShowNames()
-                                },
-                            )
-                        }
-                    }
-                },
-            )
+            Column {
+                ConversationsBar(onShowNames)
+                if (onNotify != null && !silent) NotificationsOff(onNotify, onDismiss = { silent = true })
+            }
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onWrite) {
@@ -142,6 +143,49 @@ private fun ConversationsLayout(
         )
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ConversationsBar(onShowNames: (() -> Unit)?) {
+    TopAppBar(
+        title = { Text(stringResource(R.string.conversations_title)) },
+        actions = {
+            if (onShowNames != null) {
+                OverflowMenu { close ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.contacts_show)) },
+                        onClick = {
+                            close()
+                            onShowNames()
+                        },
+                    )
+                }
+            }
+        },
+    )
+}
+
+/** Without notifications, the user could miss messages. */
+@Composable
+private fun NotificationsOff(
+    onNotify: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+        Column(Modifier.fillMaxWidth().safeDrawingSides().padding(start = 16.dp, top = 12.dp, end = 8.dp)) {
+            Text(stringResource(R.string.notifications_off), style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.align(Alignment.End)) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.notifications_not_now)) }
+                TextButton(onClick = onNotify) { Text(stringResource(R.string.notifications_turn_on)) }
+            }
+        }
+    }
+}
+
+/** In landscape, the camera and the navigation buttons can be on the sides. */
+@Composable
+private fun Modifier.safeDrawingSides() =
+    windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
 
 @Composable
 private fun ConversationList(
@@ -257,6 +301,7 @@ private fun ConversationsScreenPreview() {
             onDelete = {},
             onRetry = {},
             onShowNames = {},
+            onNotify = {},
         )
     }
 }

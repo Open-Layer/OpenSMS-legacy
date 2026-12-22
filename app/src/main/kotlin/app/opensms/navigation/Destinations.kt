@@ -1,6 +1,9 @@
 package app.opensms.navigation
 
+import android.content.Intent
 import androidx.navigation3.runtime.NavKey
+import app.opensms.feature.messaging.toConversationId
+import app.opensms.feature.messaging.toMessageRequest
 import kotlinx.serialization.Serializable
 
 /** The list of conversations. */
@@ -29,3 +32,11 @@ data class Conversation(
     val id: Long,
     val text: String = "",
 ) : NavKey
+
+/** @return the screen that a notification or another app wants to open, if any. */
+internal fun Intent.toDestination(): NavKey? {
+    // From the recent apps, Android repeats the intent that opened the app the last time.
+    if (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+    return toConversationId()?.let { Conversation(it) }
+        ?: toMessageRequest()?.let { NewMessage(it.recipients, it.text) }
+}

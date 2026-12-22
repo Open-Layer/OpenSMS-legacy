@@ -16,18 +16,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.navigation3.runtime.NavKey
 import app.opensms.core.telephony.SmsRole
 import app.opensms.core.telephony.SmsRoleStatus
-import app.opensms.feature.messaging.MessageRequest
 import app.opensms.feature.messaging.SmsRoleScreen
 import app.opensms.feature.messaging.SmsRoleUnavailableScreen
 import app.opensms.navigation.OpenSmsNavigation
 
-/** Shows the messages only while OpenSMS is the default messaging app. */
+/**
+ * Shows the messages only while OpenSMS is the default messaging app.
+ *
+ * @param request the screen that a notification or another app wants to open. It waits until there is access.
+ */
 @Composable
 internal fun OpenSmsApp(
     smsRole: SmsRole,
-    request: MessageRequest?,
+    request: NavKey?,
+    onOpened: () -> Unit,
 ) {
     val context = LocalContext.current
     var status by remember { mutableStateOf(smsRole.status) }
@@ -50,7 +55,7 @@ internal fun OpenSmsApp(
 
     when (status) {
         SmsRoleStatus.HELD -> {
-            OpenSmsNavigation(request)
+            OpenSmsNavigation(request, onOpened)
         }
 
         SmsRoleStatus.NOT_HELD -> {

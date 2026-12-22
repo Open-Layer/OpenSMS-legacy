@@ -22,6 +22,7 @@ internal class ConversationsViewModel
     constructor(
         private val messages: MessageRepository,
         private val contacts: ContactNames,
+        private val notifications: MessageNotifications,
     ) : ViewModel() {
         private val attempts = MutableStateFlow(0)
 
@@ -37,14 +38,24 @@ internal class ConversationsViewModel
         private val _namesAllowed = MutableStateFlow(contacts.allowed)
         val namesAllowed: StateFlow<Boolean> = _namesAllowed
 
-        fun checkNames() {
+        private val _notified = MutableStateFlow(notifications.enabled)
+
+        /** Whether the user finds out about the new messages. */
+        val notified: StateFlow<Boolean> = _notified
+
+        /** Android does not announce the changes of the permissions, so call it when the app is visible again. */
+        fun checkAccess() {
             contacts.checkAccess()
             _namesAllowed.value = contacts.allowed
+            _notified.value = notifications.enabled
         }
 
         fun retry() = attempts.update { it + 1 }
 
         fun delete(conversationId: Long) {
-            viewModelScope.launch { messages.deleteConversation(conversationId) }
+            viewModelScope.launch {
+                messages.deleteConversation(conversationId)
+                notifications.clear(conversationId)
+            }
         }
     }

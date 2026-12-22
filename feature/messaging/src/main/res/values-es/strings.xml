@@ -10,7 +10,7 @@
     <string name="role_messages_title">Tus mensajes se quedan en el teléfono</string>
     <string name="role_messages_body">Puedes volver a otra app cuando quieras sin perderlos.</string>
     <string name="role_pending_title">Esta es una versión de desarrollo</string>
-    <string name="role_pending_body">Recibe y envía SMS, pero todavía no te avisa cuando llegan. Los MMS, como fotos y mensajes de grupo, se pierden mientras es la app predeterminada.</string>
+    <string name="role_pending_body">Recibe y envía SMS, pero los MMS, como fotos y mensajes de grupo, se pierden mientras es la app predeterminada.</string>
     <string name="role_request">Usar como predeterminada</string>
     <string name="role_settings_body">Si Android no te pregunta, abre los ajustes y elige OpenSMS como app de SMS.</string>
     <string name="role_settings">Abrir ajustes</string>
@@ -70,6 +70,14 @@
     <string name="failure_not_allowed">No se envió. OpenSMS no tiene permiso para enviar.</string>
     <string name="failure_partial">Solo se envió una parte.</string>
     <string name="failure_role">No se envió. OpenSMS ya no era la app predeterminada.</string>
+    <string name="notification_you">Tú</string>
+    <string name="notification_hidden">Tienes un mensaje nuevo</string>
+    <string name="notification_reply">Responder</string>
+    <string name="notification_mark_read">Marcar como leído</string>
+    <string name="notification_not_sent">Tu respuesta no se envió</string>
+    <string name="notifications_off">Las notificaciones están desactivadas. OpenSMS no puede avisarte cuando llega un mensaje.</string>
+    <string name="notifications_turn_on">Activar</string>
+    <string name="notifications_not_now">Ahora no</string>
     <plurals name="send_parts">
         <item quantity="one">Usa %d SMS</item>
         <item quantity="many">Usa %d SMS</item>
