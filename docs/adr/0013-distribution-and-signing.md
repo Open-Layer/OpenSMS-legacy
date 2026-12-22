@@ -19,7 +19,7 @@ OpenSMS needs a channel for general users and an alternative that does not depen
 - **Signing:** the same key in both channels, stored as a protected secret in CI, with an offline backup held by the organization.
 - **Releases:** built in CI and authorized by a maintainer. They produce a bundle for Google Play, and a signed APK with checksums for GitHub.
 - **Accounts:** the Google Play and Android developer accounts are registered to Grupo EFE, S.A.
-- **Website:** a project website presents the app and hosts the privacy policy.
+- **Website:** a project website at `opensms.app` presents the app and hosts the privacy policy.
 - **Early review:** the app is submitted to a Google Play test track before the gateway is complete, to learn the review outcome soon.
 - **Versions:** SemVer and Keep a Changelog.
 

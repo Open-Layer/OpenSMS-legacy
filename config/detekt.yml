@@ -1,0 +1,8 @@
+# Overrides on top of the default detekt configuration.
+naming:
+  FunctionNaming:
+    excludes: ['**/test*/**']
+    ignoreAnnotated: ['Composable']
+style:
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']

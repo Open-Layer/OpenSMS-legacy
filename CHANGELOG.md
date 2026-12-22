@@ -11,6 +11,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 - Architecture decision records for v1.
 - Apache-2.0 license.
+- Android project skeleton with its modules, automated checks and a simulated message transport.
 
 ### Changed
 
