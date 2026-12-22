@@ -10,6 +10,9 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.opensms.BuildConfig
+import app.opensms.feature.gateway.GatewayScreen
+import app.opensms.feature.gateway.GatewaySetting
+import app.opensms.feature.gateway.ResumeGateway
 import app.opensms.feature.messaging.ConversationScreen
 import app.opensms.feature.messaging.ConversationsScreen
 import app.opensms.feature.messaging.NewMessageScreen
@@ -32,6 +35,7 @@ internal fun OpenSmsNavigation(
             onOpened()
         }
     }
+    ResumeGateway()
     NavDisplay(
         backStack = backStack,
         onBack = backStack::close,
@@ -68,7 +72,12 @@ internal fun OpenSmsNavigation(
                         onBack = backStack::close,
                     )
                 }
-                entry<Settings> { SettingsScreen(BuildConfig.VERSION_NAME, onBack = backStack::close) }
+                entry<Settings> {
+                    SettingsScreen(BuildConfig.VERSION_NAME, onBack = backStack::close) {
+                        GatewaySetting(onClick = { backStack.open(Gateway) })
+                    }
+                }
+                entry<Gateway> { GatewayScreen(onBack = backStack::close) }
             },
     )
 }

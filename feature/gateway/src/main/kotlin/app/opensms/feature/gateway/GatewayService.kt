@@ -1,0 +1,82 @@
+package app.opensms.feature.gateway
+
+import android.app.Notification
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import androidx.core.app.ServiceCompat
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** Keeps the API running while the app is not visible. */
+@AndroidEntryPoint
+internal class GatewayService : Service() {
+    @Inject
+    lateinit var gateway: Gateway
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val notifications by lazy { GatewayNotifications(this) }
+    private var job: Job? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
+        // Android requires the notification even if the service stops immediately.
+        val shown = show(notifications.create(gateway.status.value))
+        if (!shown || !gateway.wanted || intent?.action == STOP) {
+            if (intent?.action == STOP) gateway.turnOff()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (job == null) {
+            job =
+                scope.launch {
+                    launch { gateway.status.collect { notifications.update(it) } }
+                    launch(Dispatchers.Default) { gateway.run() }.join()
+                    // OpenSMS is not the default app anymore. The API continues if it is again.
+                    stopSelf()
+                }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    /** @return `false` if Android does not allow it now, for example after it stopped the app. */
+    private fun show(notification: Notification): Boolean =
+        try {
+            // The type exists since Android 14.
+            val known = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            val type = if (known) FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+            ServiceCompat.startForeground(this, GatewayNotifications.ID, notification, type)
+            true
+        } catch (e: IllegalStateException) {
+            Log.w("OpenSMS", "The API could not continue: ${e.javaClass.simpleName}")
+            false
+        }
+
+    companion object {
+        private const val STOP = "app.opensms.STOP_GATEWAY"
+
+        fun intent(context: Context) = Intent(context, GatewayService::class.java)
+
+        fun stopIntent(context: Context): Intent = intent(context).setAction(STOP)
+    }
+}

@@ -20,6 +20,7 @@ class FakeMessaging(
     val transport = RecordingTransport()
     val sent: List<OutgoingMessage> get() = transport.sent
     val queue = newQueue()
+    val access = MessagingAccess(SmsRole(application))
     val sender =
         MessageSender(queue, repositories.outgoing, repositories.messages, SimCards(application), transport)
 
