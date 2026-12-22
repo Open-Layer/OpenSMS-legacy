@@ -1,5 +1,7 @@
 package app.opensms.feature.gateway
 
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -15,11 +17,17 @@ import org.robolectric.RobolectricTestRunner
 import java.net.BindException
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 class GatewayServerTest {
     private val port = freePort()
     private val client = TestClient(port)
+    private val application = ApplicationProvider.getApplicationContext<Application>()
+    private val clock = TestClock()
+    private val token = GatewayToken(application, clock)
+    private val valid = token.create()
+    private val api = GatewayApi(GatewayAccess(token, FailedAttempts(clock)))
     private var allowed = true
     private var server = server()
 
@@ -50,7 +58,7 @@ class GatewayServerTest {
     fun `the errors have a fixed code`() {
         start()
 
-        val missing = client.send("GET", "/v1/nothing")
+        val missing = client.send("GET", "/v1/nothing", bearer(valid))
         val method = client.send("DELETE", "/v1/health")
 
         assertEquals(404 to "not_found", missing.status to missing.code())
@@ -67,6 +75,64 @@ class GatewayServerTest {
         val answer = client.send("GET", "/v1/health")
 
         assertEquals(403 to "address_not_allowed", answer.status to answer.code())
+    }
+
+    @Test
+    fun `everything except the health needs the token`() {
+        start()
+
+        val missing = client.send("GET", "/v1/nothing")
+        val wrong = client.send("GET", "/v1/nothing", bearer("$valid."))
+        val inTheAddress = client.send("GET", "/v1/nothing?token=$valid")
+        val otherScheme = client.send("GET", "/v1/nothing", mapOf("Authorization" to "Basic $valid"))
+
+        listOf(missing, wrong, inTheAddress, otherScheme).forEach {
+            assertEquals(401 to "unauthorized", it.status to it.code())
+            assertEquals("Bearer", it.headers["www-authenticate"])
+        }
+        assertEquals(404, client.send("GET", "/v1/nothing", bearer(valid)).status)
+    }
+
+    @Test
+    fun `a new token invalidates the previous one`() {
+        start()
+
+        val new = token.create()
+
+        assertEquals(401, client.send("GET", "/v1/nothing", bearer(valid)).status)
+        assertEquals(404, client.send("GET", "/v1/nothing", bearer(new)).status)
+    }
+
+    @Test
+    fun `an address that tries tokens is blocked for a while`() {
+        start()
+
+        repeat(10) { assertEquals(401, client.send("GET", "/v1/nothing", bearer("wrong")).status) }
+        val blocked = client.send("GET", "/v1/nothing", bearer(valid))
+
+        assertEquals(429 to "too_many_failed_attempts", blocked.status to blocked.code())
+        assertEquals("901", blocked.headers["retry-after"])
+        clock.now += Duration.ofMinutes(15)
+        assertEquals(404, client.send("GET", "/v1/nothing", bearer(valid)).status)
+    }
+
+    @Test
+    fun `a request without a token does not count as an attempt`() {
+        start()
+
+        repeat(20) { client.send("GET", "/v1/nothing") }
+
+        assertEquals(404, client.send("GET", "/v1/nothing", bearer(valid)).status)
+    }
+
+    @Test
+    fun `a name that points to the phone is rejected`() {
+        start()
+
+        listOf("example.com", "example.com:$port", "127.0.0.1", "127.0.0.1:1", "localhost:$port").forEach {
+            val answer = client.send("GET", "/v1/health", mapOf("Host" to it))
+            assertEquals(403 to "host_not_allowed", answer.status to answer.code())
+        }
     }
 
     @Test
@@ -98,7 +164,12 @@ class GatewayServerTest {
         assertEquals(local + shared, (local + shared + others).filter { InetAddress.getByName(it).isLocal(vpn = true) })
     }
 
-    private fun server() = GatewayServer(setOf(LOCALHOST), port) { GatewayApi().install(this) { allowed } }
+    private fun server() =
+        GatewayServer(setOf(LOCALHOST), port) {
+            api.install(this, GatewayPlace(setOf("127.0.0.1:$port")) { allowed })
+        }
+
+    private fun bearer(token: String) = mapOf("Authorization" to "Bearer $token")
 
     private fun start() = runBlocking { server.start() }
 

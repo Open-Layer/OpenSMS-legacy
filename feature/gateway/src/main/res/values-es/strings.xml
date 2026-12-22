@@ -33,4 +33,15 @@
     <string name="gateway_channel">API en la red local</string>
     <string name="gateway_notification">La API está activada</string>
     <string name="gateway_turn_off">Desactivar</string>
+    <string name="gateway_turn_on">Activar</string>
+    <string name="gateway_warning">Solo en una red de confianza</string>
+    <string name="gateway_warning_detail">La API no cifra lo que envía. Otra persona en la misma red podría leer los mensajes y el token, y usarlo para enviar SMS desde este teléfono.\n\nNo la uses en redes públicas. Una VPN cifra la conexión.</string>
+    <string name="gateway_token">Token de acceso</string>
+    <string name="gateway_token_detail">Creado el %1$s. Toca para reemplazarlo.</string>
+    <string name="gateway_token_new">Copia tu token de acceso</string>
+    <string name="gateway_token_new_detail">Tus sistemas lo necesitan para usar la API. OpenSMS no lo guarda, así que no podrás volver a verlo.</string>
+    <string name="gateway_token_replace">¿Reemplazar el token?</string>
+    <string name="gateway_token_replace_detail">El token actual dejará de funcionar ahora. Tendrás que cambiarlo en todos tus sistemas.</string>
+    <string name="gateway_token_create">Crear uno nuevo</string>
+    <string name="gateway_done">Listo</string>
 </resources>

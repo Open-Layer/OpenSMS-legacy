@@ -23,6 +23,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Settings screen, avatars, and the number of the SIM of each message on the phones that can have more than one.
 - Calling a number and adding it to the contacts from its conversation.
 - Writing an SMS to up to 10 people at once. Each one receives a separate message, and the screen shows the total.
+- Access token for the API. It is shown once, the phone keeps only its hash, and an address is blocked for 15 minutes after 10 wrong tokens. The API cannot be on without it.
 - HTTP server for the API, which the user turns on in the settings. It works only in the local network and, for now, it only answers whether it is running.
 
 ### Changed

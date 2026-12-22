@@ -25,8 +25,10 @@ class GatewayTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
     private val messaging = FakeMessaging(application)
     private val settings = GatewaySettings(application)
+    private val token = GatewayToken(application, TestClock())
+    private val api = GatewayApi(GatewayAccess(token, FailedAttempts(TestClock())))
     private val gateway =
-        Gateway(application, settings, LocalNetworks(application), messaging.access, GatewayApi())
+        Gateway(application, settings, LocalNetworks(application), messaging.access, token, api)
 
     @Test
     fun `it is off by default`() {
@@ -36,7 +38,14 @@ class GatewayTest {
     }
 
     @Test
+    fun `it cannot be on without a token`() {
+        assertThrows(IllegalStateException::class.java) { gateway.turnOn() }
+        assertFalse(gateway.wanted)
+    }
+
+    @Test
     fun `the user turns it on, and it is remembered`() {
+        token.create()
         gateway.turnOn()
 
         assertEquals(GatewayService::class.java.name, shadowOf(application).nextStartedService.component?.className)
@@ -45,6 +54,7 @@ class GatewayTest {
 
     @Test
     fun `after a reboot it continues only if the user wants it`() {
+        token.create()
         gateway.turnOn()
         reboot()
         assertFalse(GatewaySettings(application).options.value.enabled)
@@ -57,6 +67,7 @@ class GatewayTest {
 
     @Test
     fun `it does not start if OpenSMS is not the default app`() {
+        token.create()
         messaging.loseRole()
 
         gateway.turnOn()
