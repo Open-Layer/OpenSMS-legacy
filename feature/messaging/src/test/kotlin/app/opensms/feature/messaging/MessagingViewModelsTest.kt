@@ -7,7 +7,10 @@ import androidx.test.core.app.ApplicationProvider
 import app.opensms.core.data.ContactNames
 import app.opensms.core.data.FakeContacts
 import app.opensms.core.data.FakeMessageStore
-import app.opensms.core.data.InMemoryRepositories
+import app.opensms.core.messaging.FakeMessaging
+import app.opensms.core.model.ContactNumber
+import app.opensms.core.model.MessageAddress
+import app.opensms.core.model.MessageStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -19,7 +22,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +36,8 @@ class MessagingViewModelsTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
     private val provider = FakeMessageStore.register()
     private val contacts = FakeContacts.register(application)
-    private val messages = InMemoryRepositories(application).messages
+    private val messaging = FakeMessaging(application)
+    private val messages = messaging.repositories.messages
 
     @Before
     fun setMain() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -127,9 +133,53 @@ class MessagingViewModelsTest {
             viewModel.state.ready { it.messages.isEmpty() }
         }
 
+    @Test
+    fun `a message appears in the conversation as soon as it is sent`() =
+        runTest {
+            insertSms(ANA, date = 1)
+            val viewModel = conversation()
+            viewModel.state.launchIn(backgroundScope)
+            viewModel.state.ready()
+
+            assertTrue(viewModel.send("On my way"))
+
+            val newest =
+                viewModel.state
+                    .ready { it.messages.size == 2 }
+                    .messages
+                    .first()
+            assertEquals("On my way" to MessageStatus.SENDING, newest.text to newest.status)
+        }
+
+    @Test
+    fun `it is not possible to answer to a sender with letters`() =
+        runTest {
+            insertSms("BANK", date = 1)
+            val viewModel = conversation()
+            viewModel.state.launchIn(backgroundScope)
+
+            assertNull(viewModel.state.ready().recipient)
+            assertFalse(viewModel.send("hello"))
+            assertEquals(0, messaging.sent.size)
+        }
+
+    @Test
+    fun `it finds the contacts to write to`() =
+        runTest {
+            contacts[ANA] = "Ana"
+            contacts[LUIS] = "Luis"
+            val viewModel = NewMessageViewModel(messages, ContactNames(application))
+            viewModel.search("an")
+
+            val found = viewModel.suggestions.first { it.isNotEmpty() }
+
+            assertEquals(listOf(ContactNumber("Ana", MessageAddress(ANA))), found)
+        }
+
     private fun conversations() = ConversationsViewModel(messages, ContactNames(application))
 
-    private fun conversation() = ConversationViewModel(conversationId = 1, messages, ContactNames(application))
+    private fun conversation() =
+        ConversationViewModel(conversationId = 1, messages, ContactNames(application), messaging.sender)
 
     private suspend fun <T> Flow<LoadState<T>>.ready(condition: (T) -> Boolean = { true }): T =
         (first { it is LoadState.Ready && condition(it.value) } as LoadState.Ready).value

@@ -17,6 +17,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Transport that sends real SMS through the selected SIM and reports the result of each part. Debug builds simulate it by default.
 - Persistent queue that keeps the status of each message, retries only the failures that cannot duplicate it, and continues after a reboot.
 - Conversations with their messages and, if the user allows it, the names of the contacts. Messages and conversations can be deleted.
+- Writing SMS to a contact or a number, with SIM selection, the number of parts, and the option to send a failed message again. Other apps and links can open this screen.
 
 ### Changed
 

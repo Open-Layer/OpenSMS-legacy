@@ -2,51 +2,47 @@ package app.opensms.core.messaging
 
 import android.app.AlarmManager
 import android.app.Application
-import android.app.role.RoleManager
 import android.content.ContentValues
 import android.provider.Telephony.Sms
 import androidx.test.core.app.ApplicationProvider
 import app.opensms.core.data.FakeMessageStore
-import app.opensms.core.data.InMemoryRepositories
-import app.opensms.core.data.OutgoingRepository
 import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageAddress
 import app.opensms.core.model.MessageStatus
-import app.opensms.core.model.OutgoingMessage
 import app.opensms.core.model.SimCard
 import app.opensms.core.telephony.Handover
-import app.opensms.core.telephony.MessageTransport
 import app.opensms.core.telephony.SendReport
 import app.opensms.core.telephony.SendReport.Outcome
-import app.opensms.core.telephony.SmsRole
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 @RunWith(RobolectricTestRunner::class)
 class SendQueueTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
     private val provider = FakeMessageStore.register()
-    private val roles = shadowOf(application.getSystemService(RoleManager::class.java))
-    private val messages: OutgoingRepository = InMemoryRepositories(application).outgoing
-    private val transport = RecordingTransport()
     private var now = 1_000_000L
-    private val queue = newQueue()
+    private val clock =
+        object : Clock() {
+            override fun instant() = Instant.ofEpochMilli(now)
 
-    @Before
-    fun becomeDefaultApp() {
-        roles.addAvailableRole(RoleManager.ROLE_SMS)
-        roles.addHeldRole(RoleManager.ROLE_SMS)
-    }
+            override fun getZone() = ZoneOffset.UTC
+
+            override fun withZone(zone: ZoneId?) = this
+        }
+    private val messaging = FakeMessaging(application, clock = clock)
+    private val messages = messaging.repositories.outgoing
+    private val transport = messaging.transport
+    private val queue = messaging.queue
 
     @Test
     fun `a message goes from sending to sent and delivered`() =
@@ -162,7 +158,7 @@ class SendQueueTest {
             val id = enqueue()
             now += SendQueue.REPORT_TIMEOUT
 
-            val restarted = newQueue()
+            val restarted = messaging.newQueue()
             restarted.process()
             assertStatus(id, MessageStatus.UNKNOWN, type = Sms.MESSAGE_TYPE_FAILED)
             now += 60 * SendQueue.MINUTE
@@ -193,7 +189,7 @@ class SendQueueTest {
             transport.error = IllegalStateException()
             val id = enqueue()
 
-            newQueue().process()
+            messaging.newQueue().process()
 
             assertEquals(1, transport.sent.size)
             assertStatus(id, MessageStatus.SENDING)
@@ -219,7 +215,7 @@ class SendQueueTest {
             report(id, Outcome.Failed(FailureReason.NO_SERVICE))
             now += SendQueue.MINUTE
 
-            newQueue().process()
+            messaging.newQueue().process()
 
             assertEquals(2, transport.sent.size)
             assertStatus(id, MessageStatus.SENDING)
@@ -308,21 +304,6 @@ class SendQueueTest {
             assertEquals(Sms.MESSAGE_TYPE_FAILED, rowOf(sending).getAsInteger(Sms.TYPE))
         }
 
-    private fun newQueue() =
-        SendQueue(
-            messages,
-            transport,
-            SmsRole(application),
-            QueueAlarm(application),
-            object : Clock() {
-                override fun instant() = Instant.ofEpochMilli(now)
-
-                override fun getZone() = ZoneOffset.UTC
-
-                override fun withZone(zone: java.time.ZoneId?) = this
-            },
-        )
-
     private suspend fun enqueue(): String = queue.enqueue(RECIPIENT, "hello", SIM)!!
 
     private suspend fun report(
@@ -334,12 +315,12 @@ class SendQueueTest {
     ) = queue.onReport(SendReport(id, attempt, part, parts, outcome))
 
     private fun loseRole() {
-        roles.removeHeldRole(RoleManager.ROLE_SMS)
+        messaging.loseRole()
         provider.readOnly = true
     }
 
     private fun becomeDefaultAppAgain() {
-        roles.addHeldRole(RoleManager.ROLE_SMS)
+        messaging.holdRole()
         provider.readOnly = false
     }
 
@@ -374,23 +355,6 @@ class SendQueueTest {
 
     private fun nextAlarm(): Long? =
         shadowOf(application.getSystemService(AlarmManager::class.java)).peekNextScheduledAlarm()?.triggerAtMs
-
-    private class RecordingTransport : MessageTransport {
-        val sent = mutableListOf<OutgoingMessage>()
-        var handover: Handover = Handover.Accepted
-        var error: RuntimeException? = null
-
-        override val sendsRealMessages = false
-
-        override suspend fun send(
-            message: OutgoingMessage,
-            attempt: Int,
-        ): Handover {
-            sent += message
-            error?.let { throw it }
-            return handover
-        }
-    }
 
     private companion object {
         val RECIPIENT = MessageAddress("+15555550100")

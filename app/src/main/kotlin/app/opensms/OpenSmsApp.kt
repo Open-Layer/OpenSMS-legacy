@@ -18,13 +18,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.opensms.core.telephony.SmsRole
 import app.opensms.core.telephony.SmsRoleStatus
+import app.opensms.feature.messaging.MessageRequest
 import app.opensms.feature.messaging.SmsRoleScreen
 import app.opensms.feature.messaging.SmsRoleUnavailableScreen
 import app.opensms.navigation.OpenSmsNavigation
 
 /** Shows the messages only while OpenSMS is the default messaging app. */
 @Composable
-internal fun OpenSmsApp(smsRole: SmsRole) {
+internal fun OpenSmsApp(
+    smsRole: SmsRole,
+    request: MessageRequest?,
+) {
     val context = LocalContext.current
     var status by remember { mutableStateOf(smsRole.status) }
     // The user has already rejected the role, or had it. Android may not show its dialog again after a rejection.
@@ -35,7 +39,7 @@ internal fun OpenSmsApp(smsRole: SmsRole) {
         if (status == SmsRoleStatus.HELD) missing = true
     }
 
-    val request =
+    val roleRequest =
         rememberLauncherForActivityResult(StartActivityForResult()) {
             missing = true
             refresh()
@@ -46,13 +50,13 @@ internal fun OpenSmsApp(smsRole: SmsRole) {
 
     when (status) {
         SmsRoleStatus.HELD -> {
-            OpenSmsNavigation()
+            OpenSmsNavigation(request)
         }
 
         SmsRoleStatus.NOT_HELD -> {
             SmsRoleScreen(
                 missing = missing,
-                onRequest = { request.launch(smsRole.requestIntent()) },
+                onRequest = { roleRequest.launch(smsRole.requestIntent()) },
                 onOpenSettings = context::openDefaultApps,
             )
         }

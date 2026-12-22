@@ -10,7 +10,7 @@
     <string name="role_messages_title">Tus mensajes se quedan en el teléfono</string>
     <string name="role_messages_body">Puedes volver a otra app cuando quieras sin perderlos.</string>
     <string name="role_pending_title">Esta es una versión de desarrollo</string>
-    <string name="role_pending_body">Recibe y muestra tus SMS, pero todavía no puede enviar mensajes. Los MMS, como fotos y mensajes de grupo, se pierden mientras es la app predeterminada.</string>
+    <string name="role_pending_body">Recibe y envía SMS, pero todavía no te avisa cuando llegan. Los MMS, como fotos y mensajes de grupo, se pierden mientras es la app predeterminada.</string>
     <string name="role_request">Usar como predeterminada</string>
     <string name="role_settings_body">Si Android no te pregunta, abre los ajustes y elige OpenSMS como app de SMS.</string>
     <string name="role_settings">Abrir ajustes</string>
@@ -45,4 +45,34 @@
     <string name="failed_title">No se pudieron leer tus mensajes</string>
     <string name="failed_body">Siguen en el teléfono.</string>
     <string name="failed_retry">Reintentar</string>
+    <string name="new_message">Mensaje nuevo</string>
+    <string name="new_message_recipient">Nombre o número</string>
+    <string name="new_message_number">Escribir a %1$s</string>
+    <string name="contacts_search">Permitir el acceso a los contactos para buscar por nombre</string>
+    <string name="send">Enviar</string>
+    <string name="send_placeholder">Mensaje de texto</string>
+    <string name="send_with">Enviar con %1$s</string>
+    <string name="sim_number">SIM %1$d</string>
+    <string name="send_simulated">Versión de prueba: los mensajes no se envían de verdad.</string>
+    <string name="send_not_accepted">No se pudo guardar el mensaje. Inténtalo de nuevo.</string>
+    <string name="send_group">OpenSMS todavía no puede escribir a grupos.</string>
+    <string name="send_no_answer">No se puede responder a este remitente.</string>
+    <string name="send_again">Enviar otra vez</string>
+    <string name="send_again_title">¿Enviar otra vez este mensaje?</string>
+    <string name="send_again_body">Es posible que el primero haya llegado, así que la otra persona podría recibirlo dos veces.</string>
+    <string name="status_retry">Todavía no se envió. Se volverá a intentar.</string>
+    <string name="failure_no_service">No se envió. No había señal.</string>
+    <string name="failure_radio_off">No se envió. La red móvil estaba apagada.</string>
+    <string name="failure_sim">No se envió. La SIM no estaba disponible.</string>
+    <string name="failure_destination">No se envió. No se permite escribir a este número.</string>
+    <string name="failure_limit">No se envió. Android limita cuántos mensajes puede enviar una app.</string>
+    <string name="failure_invalid">No se envió. El número o el texto no es válido.</string>
+    <string name="failure_not_allowed">No se envió. OpenSMS no tiene permiso para enviar.</string>
+    <string name="failure_partial">Solo se envió una parte.</string>
+    <string name="failure_role">No se envió. OpenSMS ya no era la app predeterminada.</string>
+    <plurals name="send_parts">
+        <item quantity="one">Usa %d SMS</item>
+        <item quantity="many">Usa %d SMS</item>
+        <item quantity="other">Usa %d SMS</item>
+    </plurals>
 </resources>

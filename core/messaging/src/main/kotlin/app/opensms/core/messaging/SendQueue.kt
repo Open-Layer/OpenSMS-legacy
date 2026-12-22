@@ -65,29 +65,27 @@ class SendQueue
             val id = UUID.randomUUID().toString()
             val added =
                 exclusively {
-                    role.status == SmsRoleStatus.HELD && messages.add(id, recipient, text, sim, clock.millis())
+                    val held = role.status == SmsRoleStatus.HELD
+                    (held && messages.add(id, recipient, text, sim, clock.millis())).also { if (it) advance() }
                 }
-            if (added) process()
             return id.takeIf { added }
         }
 
         /** Sends what is due, and decides when to continue. */
-        suspend fun process() =
-            exclusively {
-                closeExpired()
-                if (role.status == SmsRoleStatus.HELD) {
-                    abandonedClosed = abandonedClosed || messages.closeAbandoned()
-                    messages
-                        .withStatus(
-                            MessageStatus.QUEUED,
-                        ).filter { it.nextAttemptAt <= clock.millis() }
-                        .forEach { send(it) }
-                    messages.storePending()
-                } else {
-                    messages.withStatus(MessageStatus.QUEUED).forEach { fail(it, FailureReason.ROLE_LOST) }
-                }
-                schedule()
+        suspend fun process() = exclusively { advance() }
+
+        private suspend fun advance() {
+            closeExpired()
+            if (role.status == SmsRoleStatus.HELD) {
+                abandonedClosed = abandonedClosed || messages.closeAbandoned()
+                val queued = messages.withStatus(MessageStatus.QUEUED)
+                queued.filter { it.nextAttemptAt <= clock.millis() }.forEach { send(it) }
+                messages.storePending()
+            } else {
+                messages.withStatus(MessageStatus.QUEUED).forEach { fail(it, FailureReason.ROLE_LOST) }
             }
+            schedule()
+        }
 
         override suspend fun onReport(report: SendReport) =
             exclusively {

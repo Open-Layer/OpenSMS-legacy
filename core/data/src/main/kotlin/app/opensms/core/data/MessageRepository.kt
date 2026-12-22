@@ -32,7 +32,7 @@ import javax.inject.Inject
 class MessageRepository
     @Inject
     internal constructor(
-        @ApplicationContext context: Context,
+        @param:ApplicationContext private val context: Context,
         private val outgoing: OutgoingDao,
     ) {
         private val resolver = context.contentResolver
@@ -60,6 +60,10 @@ class MessageRepository
                     .sortedByDescending { it.date }
                     .take(limit)
             }
+
+        /** @return the conversation with that number, which is created if it does not exist. */
+        suspend fun conversationWith(recipient: MessageAddress): Long =
+            withContext(Dispatchers.IO) { Threads.getOrCreateThreadId(context, recipient.value) }
 
         suspend fun markRead(conversationId: Long) =
             withContext(Dispatchers.IO) {

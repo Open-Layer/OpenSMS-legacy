@@ -34,7 +34,7 @@ Debug builds use a simulated transport and do not send real messages. To build o
 ./gradlew assembleDebug -Popensms.realTransport=true
 ```
 
-The app can already become the default messaging app, and receives and shows SMS, but it does not send messages or notify yet, and MMS are lost. Do not use it on your main phone.
+The app can already replace the default messaging app for SMS, but it does not notify you when they arrive yet, and MMS are lost. Do not use it on your main phone.
 
 ## Documentation
 
