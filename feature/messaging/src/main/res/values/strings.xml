@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="conversations_title">Messages</string>
-    <string name="conversations_pending_title">OpenSMS is in development</string>
-    <string name="conversations_pending_body">This version cannot read or send messages yet.</string>
     <string name="role_title">Use OpenSMS for your messages</string>
     <string name="role_body">To receive, send and show your messages, OpenSMS must be the default messaging app.</string>
     <string name="role_missing_title">OpenSMS is not your messaging app</string>
@@ -12,10 +10,39 @@
     <string name="role_messages_title">Your messages stay on the phone</string>
     <string name="role_messages_body">You can go back to another app at any time without losing them.</string>
     <string name="role_pending_title">This is a development version</string>
-    <string name="role_pending_body">It saves the SMS that arrive, but it does not show or send messages yet. MMS, such as photos and group messages, are lost while it is the default app.</string>
+    <string name="role_pending_body">It receives and shows your SMS, but it cannot send messages yet. MMS, such as photos and group messages, are lost while it is the default app.</string>
     <string name="role_request">Set as default app</string>
     <string name="role_settings_body">If Android does not ask you, open the settings and choose OpenSMS as the SMS app.</string>
     <string name="role_settings">Open settings</string>
     <string name="role_unavailable_title">OpenSMS cannot be used here</string>
     <string name="role_unavailable_body">This phone or profile does not allow changing the messaging app.</string>
+    <string name="back">Back</string>
+    <string name="more_options">More options</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="conversations_empty_title">No messages yet</string>
+    <string name="conversations_empty_body">The SMS that you receive will appear here.</string>
+    <string name="conversation_unread">Unread</string>
+    <string name="unknown_sender">Unknown sender</string>
+    <string name="contacts_show">Show contact names</string>
+    <string name="contacts_settings_title">Access to contacts is off</string>
+    <string name="contacts_settings_body">To see names instead of numbers, allow access to contacts in the settings of the app.</string>
+    <string name="delete_conversation">Delete conversation</string>
+    <string name="delete_conversation_title">Delete this conversation?</string>
+    <string name="delete_conversation_body">All its messages will be deleted from the phone. This cannot be undone.</string>
+    <string name="delete_message_title">Delete this message?</string>
+    <string name="delete_message_body">It will be deleted from the phone. This cannot be undone.</string>
+    <string name="message_copy">Copy text</string>
+    <string name="message_copied">Message copied</string>
+    <string name="message_mms">Multimedia message</string>
+    <string name="message_mms_pending">Multimedia message. OpenSMS cannot show it yet.</string>
+    <string name="status_queued">Waiting to be sent</string>
+    <string name="status_sending">Sending</string>
+    <string name="status_sent">Sent</string>
+    <string name="status_delivered">Delivered</string>
+    <string name="status_failed">Not sent</string>
+    <string name="status_unknown">Could not confirm that it was sent</string>
+    <string name="failed_title">Your messages could not be read</string>
+    <string name="failed_body">They are still on the phone.</string>
+    <string name="failed_retry">Try again</string>
 </resources>

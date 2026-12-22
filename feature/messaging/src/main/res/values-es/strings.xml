@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="conversations_title">Mensajes</string>
-    <string name="conversations_pending_title">OpenSMS está en desarrollo</string>
-    <string name="conversations_pending_body">Esta versión todavía no puede leer ni enviar mensajes.</string>
     <string name="role_title">Usa OpenSMS para tus mensajes</string>
     <string name="role_body">Para recibir, enviar y mostrar tus mensajes, OpenSMS debe ser la app de mensajes predeterminada.</string>
     <string name="role_missing_title">OpenSMS no es tu app de mensajes</string>
@@ -12,10 +10,39 @@
     <string name="role_messages_title">Tus mensajes se quedan en el teléfono</string>
     <string name="role_messages_body">Puedes volver a otra app cuando quieras sin perderlos.</string>
     <string name="role_pending_title">Esta es una versión de desarrollo</string>
-    <string name="role_pending_body">Guarda los SMS que llegan, pero todavía no muestra ni envía mensajes. Los MMS, como fotos y mensajes de grupo, se pierden mientras es la app predeterminada.</string>
+    <string name="role_pending_body">Recibe y muestra tus SMS, pero todavía no puede enviar mensajes. Los MMS, como fotos y mensajes de grupo, se pierden mientras es la app predeterminada.</string>
     <string name="role_request">Usar como predeterminada</string>
     <string name="role_settings_body">Si Android no te pregunta, abre los ajustes y elige OpenSMS como app de SMS.</string>
     <string name="role_settings">Abrir ajustes</string>
     <string name="role_unavailable_title">OpenSMS no se puede usar aquí</string>
     <string name="role_unavailable_body">Este teléfono o perfil no permite cambiar la app de mensajes.</string>
+    <string name="back">Atrás</string>
+    <string name="more_options">Más opciones</string>
+    <string name="cancel">Cancelar</string>
+    <string name="delete">Eliminar</string>
+    <string name="conversations_empty_title">Todavía no hay mensajes</string>
+    <string name="conversations_empty_body">Los SMS que recibas aparecerán aquí.</string>
+    <string name="conversation_unread">Sin leer</string>
+    <string name="unknown_sender">Remitente desconocido</string>
+    <string name="contacts_show">Mostrar nombres de contactos</string>
+    <string name="contacts_settings_title">El acceso a los contactos está desactivado</string>
+    <string name="contacts_settings_body">Para ver nombres en lugar de números, permite el acceso a los contactos en los ajustes de la app.</string>
+    <string name="delete_conversation">Eliminar conversación</string>
+    <string name="delete_conversation_title">¿Eliminar esta conversación?</string>
+    <string name="delete_conversation_body">Todos sus mensajes se eliminarán del teléfono. No se puede deshacer.</string>
+    <string name="delete_message_title">¿Eliminar este mensaje?</string>
+    <string name="delete_message_body">Se eliminará del teléfono. No se puede deshacer.</string>
+    <string name="message_copy">Copiar texto</string>
+    <string name="message_copied">Mensaje copiado</string>
+    <string name="message_mms">Mensaje multimedia</string>
+    <string name="message_mms_pending">Mensaje multimedia. OpenSMS todavía no puede mostrarlo.</string>
+    <string name="status_queued">Esperando para enviarse</string>
+    <string name="status_sending">Enviando</string>
+    <string name="status_sent">Enviado</string>
+    <string name="status_delivered">Entregado</string>
+    <string name="status_failed">No se envió</string>
+    <string name="status_unknown">No se pudo confirmar si se envió</string>
+    <string name="failed_title">No se pudieron leer tus mensajes</string>
+    <string name="failed_body">Siguen en el teléfono.</string>
+    <string name="failed_retry">Reintentar</string>
 </resources>

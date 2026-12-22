@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Optional. To show the names of the contacts instead of their numbers. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+</manifest>

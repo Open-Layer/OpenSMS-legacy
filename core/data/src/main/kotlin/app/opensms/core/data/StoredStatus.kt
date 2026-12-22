@@ -22,6 +22,28 @@ internal data class StoredStatus(
             put(Sms.ERROR_CODE, errorCode)
         }
 
+    /** @return the status of an outgoing message. Another app could have written it. */
+    fun toStatus(): Pair<MessageStatus, FailureReason?> =
+        when (type) {
+            Sms.MESSAGE_TYPE_QUEUED -> {
+                MessageStatus.QUEUED to failure
+            }
+
+            Sms.MESSAGE_TYPE_OUTBOX -> {
+                MessageStatus.SENDING to null
+            }
+
+            Sms.MESSAGE_TYPE_FAILED -> {
+                if (errorCode == UNKNOWN_CODE) MessageStatus.UNKNOWN to null else MessageStatus.FAILED to failure
+            }
+
+            else -> {
+                (if (status == Sms.STATUS_COMPLETE) MessageStatus.DELIVERED else MessageStatus.SENT) to null
+            }
+        }
+
+    private val failure: FailureReason? get() = FailureReason.entries.find { FIRST_CODE + it.code == errorCode }
+
     companion object {
         /** Far from the codes that other apps and modems use. */
         private const val FIRST_CODE = 71_000

@@ -6,9 +6,9 @@ import android.app.role.RoleManager
 import android.content.ContentValues
 import android.provider.Telephony.Sms
 import androidx.test.core.app.ApplicationProvider
-import app.opensms.core.data.FakeSmsProvider
+import app.opensms.core.data.FakeMessageStore
+import app.opensms.core.data.InMemoryRepositories
 import app.opensms.core.data.OutgoingRepository
-import app.opensms.core.data.createInMemoryOutgoingRepository
 import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageAddress
 import app.opensms.core.model.MessageStatus
@@ -26,7 +26,6 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import java.time.Clock
@@ -36,9 +35,9 @@ import java.time.ZoneOffset
 @RunWith(RobolectricTestRunner::class)
 class SendQueueTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
-    private val provider = Robolectric.buildContentProvider(FakeSmsProvider::class.java).create("sms").get()
+    private val provider = FakeMessageStore.register()
     private val roles = shadowOf(application.getSystemService(RoleManager::class.java))
-    private val messages: OutgoingRepository = createInMemoryOutgoingRepository(application)
+    private val messages: OutgoingRepository = InMemoryRepositories(application).outgoing
     private val transport = RecordingTransport()
     private var now = 1_000_000L
     private val queue = newQueue()
