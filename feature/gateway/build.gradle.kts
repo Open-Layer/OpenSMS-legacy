@@ -57,4 +57,13 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.snakeyaml)
+}
+
+// The tests compare the server with this document.
+tasks.withType<Test>().configureEach {
+    inputs
+        .file(rootProject.file("docs/openapi.yaml"))
+        .withPropertyName("openApi")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

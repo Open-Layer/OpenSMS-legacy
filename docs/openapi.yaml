@@ -1,0 +1,357 @@
+# The contract of the API and its source of truth. The tests of :feature:gateway compare it with the real server.
+# See docs/adr/0007-rest-api-contract-v1.md.
+openapi: 3.1.0
+info:
+  title: OpenSMS API
+  version: "1"
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+  description: |
+    Send SMS through an Android phone that runs OpenSMS, from the same local network.
+
+    The phone shows its address, and the token, in Settings > Local network API. The API is off by default.
+
+    **The API does not encrypt what it sends.** Use it only on a network that you trust, or through a VPN.
+
+    To send a message without the risk of sending it twice, use a different `Idempotency-Key` for each message, and
+    repeat the request with the same key if there is no answer.
+servers:
+  - url: http://{address}:{port}
+    description: The phone
+    variables:
+      address:
+        default: 192.168.1.20
+        description: The address that the phone shows. Names are not accepted.
+      port:
+        default: "8080"
+security:
+  - token: []
+paths:
+  /v1/health:
+    get:
+      operationId: getHealth
+      summary: Whether the API is running
+      description: It does not need the token and has no personal data.
+      security: []
+      responses:
+        "200":
+          description: The API is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/messages:
+    post:
+      operationId: sendMessage
+      summary: Send an SMS
+      description: |
+        The phone stores the message and sends it as soon as possible. The answer does not wait for the result: read
+        the message to know it.
+
+        A long text is sent in several parts, and the carrier charges each one.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: |
+            Identifies the message for 24 hours. Another request with the same key and the same content returns the
+            first message and does not send it again.
+          schema:
+            type: string
+            pattern: "^[!-~]{1,255}$"
+          example: order-1024-confirmation
+      requestBody:
+        required: true
+        description: Up to 64 KiB, in UTF-8.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewMessage"
+            example:
+              to: "+15555550100"
+              text: Your order is ready
+      responses:
+        "200":
+          description: The message had already been accepted with this `Idempotency-Key`. It was not sent again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "202":
+          description: The phone accepted the message.
+          headers:
+            Location:
+              description: Where to read the message.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "`invalid_json` or `invalid_idempotency_key`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "`message_deleted`: the user deleted the message of this `Idempotency-Key` from the phone."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: "`request_too_large`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: "`unsupported_media_type`: the body must be `application/json`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: |
+            The phone did not accept the message: `unknown_field`, `invalid_recipient`, `invalid_text`, `invalid_sim`,
+            `sim_not_available` or `idempotency_key_reused`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: |
+            `phone_not_ready`: the phone could not store the message. Repeat the request with the same
+            `Idempotency-Key`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/messages/{id}:
+    get:
+      operationId: getMessage
+      summary: Read a message and its status
+      description: Only the messages that were sent through the API.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`message_not_found`: it does not exist, was deleted, or was not sent through the API."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/sims:
+    get:
+      operationId: getSims
+      summary: The SIMs that can send now
+      description: It is empty if the user did not allow OpenSMS to read them. Messages then use the default SIM.
+      responses:
+        "200":
+          description: The SIMs, in the order of their slots.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sims"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: The token that the phone shows once, when it is created.
+  responses:
+    Unauthorized:
+      description: "`unauthorized`: the token is missing or is not valid."
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: |
+        `address_not_allowed`: the client is not in the local network. `host_not_allowed`: the `Host` header is not the
+        address that the phone shows.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    TooManyRequests:
+      description: |
+        `too_many_failed_attempts`: 10 wrong tokens block the address of the client for 15 minutes.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    NewMessage:
+      type: object
+      additionalProperties: false
+      required: [to, text]
+      properties:
+        to:
+          type: string
+          description: The number of one person, in the E.164 format.
+          pattern: "^\\+[1-9][0-9]{6,14}$"
+        text:
+          type: string
+          minLength: 1
+        sim:
+          type: [integer, "null"]
+          minimum: 1
+          description: The slot of the SIM, as in `/v1/sims`. Without it, the phone uses its default SIM.
+    Message:
+      type: object
+      additionalProperties: false
+      required: [id, status, to, text, sim, parts, failure, acceptedAt, updatedAt]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [queued, sending, sent, delivered, failed, unknown]
+          description: |
+            - `queued`: accepted. The phone will send it, or is waiting to try again.
+            - `sending`: Android has it, without a result yet.
+            - `sent`: the network accepted it. It only changes if a delivery report arrives, which depends on the
+              carrier.
+            - `delivered`: the other phone has it.
+            - `failed`: it was not sent, and the phone will not try again.
+            - `unknown`: the phone could not know the result. It is never sent again automatically.
+        to:
+          type: string
+        text:
+          type: string
+        sim:
+          type: [integer, "null"]
+          description: The slot of the SIM, or `null` if the phone could not know it.
+        parts:
+          type: integer
+          minimum: 1
+          description: How many SMS the text uses.
+        failure:
+          type: [string, "null"]
+          enum:
+            - unspecified
+            - no_service
+            - radio_off
+            - sim_unavailable
+            - blocked_destination
+            - limit_exceeded
+            - invalid_message
+            - not_allowed
+            - partially_sent
+            - role_lost
+            - null
+          description: Why the last attempt failed, also while the message waits for another one.
+        acceptedAt:
+          type: string
+          format: date-time
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the status changed for the last time.
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    Sims:
+      type: object
+      additionalProperties: false
+      required: [sims]
+      properties:
+        sims:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [slot, name, default]
+            properties:
+              slot:
+                type: integer
+                minimum: 1
+              name:
+                type: string
+                description: The name that the phone shows.
+              default:
+                type: boolean
+    Problem:
+      description: An error, in the format of RFC 9457. Use `code`, because `title` can change.
+      type: object
+      additionalProperties: false
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          pattern: "^urn:opensms:problem:[a-z_]+$"
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          enum:
+            - address_not_allowed
+            - host_not_allowed
+            - idempotency_key_reused
+            - internal_error
+            - invalid_idempotency_key
+            - invalid_json
+            - invalid_recipient
+            - invalid_sim
+            - invalid_text
+            - message_deleted
+            - message_not_found
+            - method_not_allowed
+            - not_found
+            - phone_not_ready
+            - request_too_large
+            - sim_not_available
+            - too_many_failed_attempts
+            - unauthorized
+            - unknown_field
+            - unsupported_media_type

@@ -154,7 +154,12 @@ class MessageRepositoryTest {
         id: String,
         recipient: String,
     ): MessageId {
-        repositories.outgoing.add(id, MessageAddress(recipient), "hello", sim = null, now = 1)
+        repositories.outgoing.add(
+            AcceptedMessage(id, simSlot = null, parts = 1, acceptedAt = 1),
+            MessageAddress(recipient),
+            "hello",
+            sim = null,
+        )
         return MessageId(MessageId.Type.SMS, repositories.outgoing.find(id)!!.smsId)
     }
 

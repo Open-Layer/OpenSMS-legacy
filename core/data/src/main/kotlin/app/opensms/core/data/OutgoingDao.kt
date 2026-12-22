@@ -9,8 +9,12 @@ import app.opensms.core.model.MessageStatus
 
 @Dao
 internal interface OutgoingDao {
+    /** Both or none. */
     @Insert
-    suspend fun insert(record: OutgoingRecord)
+    suspend fun insert(
+        record: OutgoingRecord,
+        accepted: AcceptedMessage,
+    )
 
     @Update
     suspend fun update(record: OutgoingRecord)

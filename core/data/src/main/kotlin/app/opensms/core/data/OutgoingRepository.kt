@@ -20,20 +20,20 @@ class OutgoingRepository
         private val dao: OutgoingDao,
         private val store: SmsStore,
     ) {
-        /** @return whether the message was accepted. */
+        /** @return whether the message is in the queue. */
         suspend fun add(
-            id: String,
+            accepted: AcceptedMessage,
             recipient: MessageAddress,
             text: String,
             sim: SimCard?,
-            now: Long,
         ): Boolean {
+            val now = accepted.acceptedAt
             val smsId = guarded { store.addOutgoing(recipient, text, sim?.subscriptionId, now) } ?: return false
             dao.insert(
                 OutgoingRecord(
-                    id = id,
+                    id = accepted.id,
                     smsId = smsId,
-                    simSlot = sim?.slot,
+                    simSlot = accepted.simSlot,
                     status = MessageStatus.QUEUED,
                     failure = null,
                     attempt = 0,
@@ -42,6 +42,7 @@ class OutgoingRepository
                     updatedAt = now,
                     stored = true,
                 ),
+                accepted,
             )
             return true
         }

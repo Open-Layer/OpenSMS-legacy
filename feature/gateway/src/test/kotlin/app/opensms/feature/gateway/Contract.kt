@@ -1,0 +1,109 @@
+package app.opensms.feature.gateway
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.yaml.snakeyaml.Yaml
+import java.io.File
+
+/** The document of the API. It supports only the part of OpenAPI that the document uses. */
+class Contract {
+    private val document = Yaml().load<Map<String, Any?>>(File("../../docs/openapi.yaml").readText())
+
+    /** Each operation with each one of its answers. For example, "GET /v1/sims 200". */
+    val answers: Set<String> =
+        document
+            .map("paths")
+            .flatMap { (path, operations) ->
+                operations.asMap().flatMap { (method, operation) ->
+                    operation
+                        .asMap()
+                        .map("responses")
+                        .keys
+                        .map { "${method.uppercase()} $path $it" }
+                }
+            }.toSet()
+
+    val problemCodes: Set<Any?> =
+        document
+            .map("components")
+            .map("schemas")
+            .map("Problem")
+            .map("properties")
+            .map("code")
+            .list("enum")
+            .toSet()
+
+    /** Fails if the answer is not as the document says. */
+    fun check(
+        operation: String,
+        answer: Answer,
+    ) {
+        val (method, path) = operation.split(" ")
+        val responses =
+            document
+                .map("paths")
+                .map(path)
+                .map(method.lowercase())
+                .map("responses")
+        val name = "$operation ${answer.status}"
+        assertTrue("$name is not in the document", answer.status.toString() in responses)
+        val response = resolve(responses.map(answer.status.toString()))
+        val (type, content) = response.map("content").entries.single()
+        assertEquals(name, type, answer.headers["content-type"]?.substringBefore(";"))
+        (response["headers"]?.asMap().orEmpty()).keys.forEach {
+            assertTrue(
+                "$name $it",
+                it.lowercase() in answer.headers,
+            )
+        }
+        checkValue(name, content.asMap().map("schema"), Yaml().load(answer.body))
+    }
+
+    private fun checkValue(
+        name: String,
+        reference: Map<String, Any?>,
+        value: Any?,
+    ) {
+        val schema = resolve(reference)
+        val types = (schema["type"] as? List<*>) ?: listOf(schema["type"])
+        assertTrue("$name is $value instead of $types", value.type() in types)
+        schema["enum"]?.let { assertTrue("$name is $value", value in it as List<*>) }
+        schema["pattern"]?.let {
+            assertTrue(
+                "$name is $value",
+                value == null || Regex(it as String) in value as String,
+            )
+        }
+        (schema["minimum"] as Int?)?.let { assertTrue("$name is $value", value == null || value as Int >= it) }
+        if (value is List<*>) value.forEach { checkValue("$name[]", schema.map("items"), it) }
+        if (value is Map<*, *>) {
+            // The document lists every field, so the answers have no others.
+            assertEquals(name, false, schema["additionalProperties"])
+            assertEquals(name, schema.map("properties").keys, value.keys)
+            assertEquals(name, schema.map("properties").keys, schema.list("required").toSet())
+            value.forEach { (key, item) -> checkValue("$name $key", schema.map("properties").map(key as String), item) }
+        }
+    }
+
+    private fun Any?.type() =
+        when (this) {
+            null -> "null"
+            is String -> "string"
+            is Boolean -> "boolean"
+            is Int -> "integer"
+            is List<*> -> "array"
+            else -> "object"
+        }
+
+    private fun resolve(value: Map<String, Any?>): Map<String, Any?> {
+        val reference = value["\$ref"] as String? ?: return value
+        return reference.removePrefix("#/").split("/").fold(document) { parent, key -> parent.map(key) }
+    }
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun Any?.asMap() = this as Map<String, Any?>
+
+private fun Map<String, Any?>.map(key: String) = getValue(key).asMap()
+
+private fun Map<String, Any?>.list(key: String) = getValue(key) as List<*>

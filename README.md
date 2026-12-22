@@ -2,13 +2,27 @@
 
 Open-source messaging app for Android that also works as an SMS and MMS gateway for your local network.
 
-> **Status:** in development. The v1 decisions are approved, but there is no app to install yet.
+> **Status:** in development. SMS and the API to send them work in development builds. There is no version to install yet, and MMS, webhooks and history through the API are missing.
 
 ## What v1 will include
 
 - **Messaging app:** SMS, MMS and group conversations, dual SIM, search, number blocking and quick replies. It replaces the default messaging app.
 - **Optional gateway:** a REST API that runs on the phone, so your own systems can send messages, check their status and receive replies through webhooks. It is disabled by default.
 - **No servers in between:** no accounts, no telemetry and no relay server.
+
+## Use the API
+
+In the app, open Settings > Local network API and turn it on. The phone shows its address, and the token only once.
+
+```bash
+curl http://192.168.1.20:8080/v1/messages \
+  -H "Authorization: Bearer $OPENSMS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-1024" \
+  -d '{"to": "+15555550100", "text": "Your order is ready"}'
+```
+
+[docs/openapi.yaml](docs/openapi.yaml) describes every request and answer.
 
 ## Know before you use it
 
@@ -40,6 +54,7 @@ On Android 10, restart the phone if you update a development build that did not 
 
 ## Documentation
 
+- [API contract](docs/openapi.yaml)
 - [Architecture decisions](docs/adr/README.md)
 - [Project documentation](docs/README.md)
 - [Contribution standards](https://github.com/Open-Layer/.github/blob/main/CONTRIBUTING.md)

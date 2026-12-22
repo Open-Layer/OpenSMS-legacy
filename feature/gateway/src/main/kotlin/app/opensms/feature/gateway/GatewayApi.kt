@@ -13,11 +13,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import javax.inject.Inject
 
-/** The REST API. See docs/adr/0007-rest-api-contract-v1.md. */
+/** The REST API. The contract is in docs/openapi.yaml. */
 internal class GatewayApi
     @Inject
     constructor(
         private val access: GatewayAccess,
+        private val messages: MessagesApi,
     ) {
         fun install(
             application: Application,
@@ -35,6 +36,7 @@ internal class GatewayApi
                 route(GatewayAccess.HEALTH) {
                     answer(HttpMethod.Get) { call.respond(buildJsonObject { put("status", "ok") }) }
                 }
+                messages.install(this)
                 route("{...}") {
                     handle { throw Problem(HttpStatusCode.NotFound, "not_found", "There is nothing at this address") }
                 }
