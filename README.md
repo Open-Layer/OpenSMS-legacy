@@ -28,7 +28,11 @@ You need JDK 17 and the Android SDK with platform 37.0.
 ./gradlew check
 ```
 
-Debug builds use a simulated transport and never send real messages.
+Debug builds use a simulated transport and do not send real messages. To build one that does, which can cost money:
+
+```bash
+./gradlew assembleDebug -Popensms.realTransport=true
+```
 
 The app can already become the default messaging app and saves the SMS that arrive, but it does not show or send messages yet, and MMS are lost. Do not use it on your main phone.
 

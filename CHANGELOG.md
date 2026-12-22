@@ -14,6 +14,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Android project skeleton with its modules, automated checks and a simulated message transport.
 - Screen that requests the default messaging role and explains its limits.
 - Incoming SMS are stored in the message store of Android.
+- Transport that sends real SMS through the selected SIM and reports the result of each part. Debug builds simulate it by default.
 
 ### Changed
 

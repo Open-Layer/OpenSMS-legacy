@@ -4,5 +4,7 @@ naming:
     excludes: ['**/test*/**']
     ignoreAnnotated: ['Composable']
 style:
+  MagicNumber:
+    excludes: ['**/test*/**']
   UnusedPrivateMember:
     ignoreAnnotated: ['Preview']
