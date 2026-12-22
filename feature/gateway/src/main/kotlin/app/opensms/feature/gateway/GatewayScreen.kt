@@ -1,11 +1,11 @@
 package app.opensms.feature.gateway
 
 import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -39,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /** Continues with the API when the user opens the app, because Android or the user can have stopped it. */
 @Composable
@@ -56,17 +56,53 @@ fun GatewayScreen(
     val viewModel = hiltViewModel<GatewayViewModel>()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val options by viewModel.options.collectAsStateWithLifecycle()
+    val tokenCreatedAt by viewModel.tokenCreatedAt.collectAsStateWithLifecycle()
+    val newToken by viewModel.newToken.collectAsStateWithLifecycle()
+    var dialog by rememberSaveable { mutableStateOf<GatewayDialog?>(null) }
     GatewayLayout(
         status = status,
         options = options,
-        onTurn = viewModel::turn,
-        onPort = viewModel::setPort,
+        tokenCreatedAt = tokenCreatedAt,
+        onTurn = { on -> if (on) dialog = GatewayDialog.TURN_ON else viewModel.turnOff() },
+        onOpen = { dialog = it },
         onVpn = viewModel::setVpn,
         onStartOnBoot = viewModel::setStartOnBoot,
         onBack = onBack,
         modifier = modifier,
     )
+    when (dialog) {
+        GatewayDialog.TURN_ON -> {
+            ConfirmDialog(
+                title = stringResource(R.string.gateway_warning),
+                text = stringResource(R.string.gateway_warning_detail),
+                action = stringResource(R.string.gateway_turn_on),
+                onConfirm = viewModel::turnOn,
+                onDismiss = { dialog = null },
+            )
+        }
+
+        GatewayDialog.REPLACE_TOKEN -> {
+            ConfirmDialog(
+                title = stringResource(R.string.gateway_token_replace),
+                text = stringResource(R.string.gateway_token_replace_detail),
+                action = stringResource(R.string.gateway_token_create),
+                onConfirm = viewModel::createToken,
+                onDismiss = { dialog = null },
+            )
+        }
+
+        GatewayDialog.PORT -> {
+            PortDialog(options.port, viewModel::setPort, onDismiss = { dialog = null })
+        }
+
+        null -> {
+            Unit
+        }
+    }
+    newToken?.let { NewTokenDialog(it, onDone = viewModel::forgetNewToken) }
 }
+
+internal enum class GatewayDialog { TURN_ON, REPLACE_TOKEN, PORT }
 
 /** The entry for the settings of the app. It says whether the API is on. */
 @Composable
@@ -86,14 +122,14 @@ fun GatewaySetting(onClick: () -> Unit) {
 private fun GatewayLayout(
     status: GatewayStatus,
     options: GatewayOptions,
+    tokenCreatedAt: Instant?,
     onTurn: (Boolean) -> Unit,
-    onPort: (Int) -> Unit,
+    onOpen: (GatewayDialog) -> Unit,
     onVpn: (Boolean) -> Unit,
     onStartOnBoot: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var editingPort by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -115,11 +151,12 @@ private fun GatewayLayout(
                 onChange = onTurn,
             )
             if (options.enabled) Status(status)
+            tokenCreatedAt?.let { Token(it, onClick = { onOpen(GatewayDialog.REPLACE_TOKEN) }) }
             Section(stringResource(R.string.gateway_connection))
             Option(
                 title = stringResource(R.string.gateway_port),
                 detail = options.port.toString(),
-                onClick = { editingPort = true },
+                onClick = { onOpen(GatewayDialog.PORT) },
             )
             SwitchOption(
                 title = stringResource(R.string.gateway_vpn),
@@ -137,7 +174,19 @@ private fun GatewayLayout(
             Battery()
         }
     }
-    if (editingPort) PortDialog(options.port, onPort, onDismiss = { editingPort = false })
+}
+
+@Composable
+private fun Token(
+    createdAt: Instant,
+    onClick: () -> Unit,
+) {
+    val date = DateUtils.formatDateTime(LocalContext.current, createdAt.toEpochMilli(), DATE_AND_TIME)
+    Option(
+        title = stringResource(R.string.gateway_token),
+        detail = stringResource(R.string.gateway_token_detail, date),
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -159,7 +208,7 @@ private fun Address(url: String) {
     Option(
         title = label,
         detail = url,
-        onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, url))) } },
+        onClick = { scope.launch { clipboard.copy(label, url) } },
         onClickLabel = stringResource(R.string.gateway_copy),
     )
 }
@@ -207,11 +256,14 @@ private fun GatewayScreenPreview() {
         GatewayLayout(
             status = GatewayStatus.Running(listOf("http://192.168.1.20:8080")),
             options = GatewayOptions(enabled = true),
+            tokenCreatedAt = Instant.EPOCH,
             onTurn = {},
-            onPort = {},
+            onOpen = {},
             onVpn = {},
             onStartOnBoot = {},
             onBack = {},
         )
     }
 }
+
+private const val DATE_AND_TIME = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME

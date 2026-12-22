@@ -51,15 +51,19 @@ internal class Gateway
         private val settings: GatewaySettings,
         private val networks: LocalNetworks,
         private val access: MessagingAccess,
+        private val token: GatewayToken,
         private val api: GatewayApi,
     ) {
         private val _status = MutableStateFlow<GatewayStatus>(GatewayStatus.Off)
         val status: StateFlow<GatewayStatus> = _status
 
         /** Whether it has to be running. */
-        val wanted: Boolean get() = settings.options.value.enabled && access.allowed
+        val wanted: Boolean
+            get() = settings.options.value.enabled && token.createdAt.value != null && access.allowed
 
+        /** It needs a token. */
         fun turnOn() {
+            checkNotNull(token.createdAt.value) { "There is no token" }
             settings.update { it.copy(enabled = true) }
             resume()
         }
@@ -109,9 +113,10 @@ internal class Gateway
                 _status.value = GatewayStatus.NoNetwork
                 return
             }
-            val server = GatewayServer(addresses, port) { api.install(this) { it.isLocal(vpn) } }
+            val place = GatewayPlace(addresses.map { it.withPort(port) }.toSet()) { it.isLocal(vpn) }
+            val server = GatewayServer(addresses, port) { api.install(this, place) }
             try {
-                _status.value = server.tryToStart(port) ?: GatewayStatus.Running(addresses.map { it.url(port) })
+                _status.value = server.tryToStart(port) ?: GatewayStatus.Running(place.hosts.map { "http://$it" })
                 awaitCancellation()
             } finally {
                 server.stop()
@@ -137,4 +142,4 @@ internal class Gateway
         }
     }
 
-private fun InetAddress.url(port: Int) = "http://$hostAddress:$port"
+private fun InetAddress.withPort(port: Int) = "$hostAddress:$port"

@@ -33,4 +33,15 @@
     <string name="gateway_channel">Local network API</string>
     <string name="gateway_notification">The API is on</string>
     <string name="gateway_turn_off">Turn off</string>
+    <string name="gateway_turn_on">Turn on</string>
+    <string name="gateway_warning">Only on a network that you trust</string>
+    <string name="gateway_warning_detail">The API does not encrypt what it sends. Someone else on the same network could read the messages and the token, and use them to send SMS from this phone.\n\nDo not use it on public networks. A VPN encrypts the connection.</string>
+    <string name="gateway_token">Access token</string>
+    <string name="gateway_token_detail">Created on %1$s. Touch to replace it.</string>
+    <string name="gateway_token_new">Copy your access token</string>
+    <string name="gateway_token_new_detail">Your systems need it to use the API. OpenSMS does not store it, so you cannot see it again.</string>
+    <string name="gateway_token_replace">Replace the token?</string>
+    <string name="gateway_token_replace_detail">The current token will stop working now. You will have to change it in all your systems.</string>
+    <string name="gateway_token_create">Create a new one</string>
+    <string name="gateway_done">Done</string>
 </resources>
