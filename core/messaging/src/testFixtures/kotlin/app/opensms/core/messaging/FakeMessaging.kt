@@ -27,6 +27,7 @@ class FakeMessaging(
     val access = MessagingAccess(SmsRole(application))
     val sender =
         MessageSender(queue, repositories.outgoing, repositories.messages, SimCards(application), transport)
+    val history = ApiHistory(repositories.history, repositories.outgoing, repositories.accepted, sender)
     val api = newApi()
 
     init {
@@ -37,7 +38,7 @@ class FakeMessaging(
     /** As after a restart of the app. */
     fun newQueue() = SendQueue(repositories.outgoing, transport, SmsRole(application), QueueAlarm(application), clock)
 
-    fun newApi() = ApiMessages(newQueue(), repositories.outgoing, repositories.accepted, sender, newRules(), clock)
+    fun newApi() = ApiMessages(newQueue(), history, repositories.accepted, sender, newRules(), clock)
 
     private fun newRules() =
         SendRules(

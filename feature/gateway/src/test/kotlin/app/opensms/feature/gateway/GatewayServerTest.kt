@@ -28,8 +28,10 @@ class GatewayServerTest {
     private val clock = TestClock()
     private val token = GatewayToken(application, clock)
     private val valid = token.create()
+    private val messaging = FakeMessaging(application)
+    private val history = HistoryApi(messaging.history, GatewaySettings(application))
     private val api =
-        GatewayApi(GatewayAccess(token, FailedAttempts(clock)), MessagesApi(FakeMessaging(application).api))
+        GatewayApi(GatewayAccess(token, FailedAttempts(clock)), MessagesApi(messaging.api, history))
     private var allowed = true
     private var server = server()
 

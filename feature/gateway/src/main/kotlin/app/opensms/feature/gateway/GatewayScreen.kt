@@ -63,11 +63,26 @@ fun GatewayScreen(
         onOpen = { dialog = it },
         onActivity = onActivity,
         onLimits = onLimits,
+        // Turning it off does not need an explanation.
+        onHistory = { on -> if (on) dialog = GatewayDialog.HISTORY else viewModel.setHistory(false) },
         onVpn = viewModel::setVpn,
         onStartOnBoot = viewModel::setStartOnBoot,
         onBack = onBack,
         modifier = modifier,
     )
+    dialog?.let { Dialog(it, viewModel, port = options.port, onDismiss = { dialog = null }) }
+    newToken?.let { NewTokenDialog(it, onDone = viewModel::forgetNewToken) }
+}
+
+internal enum class GatewayDialog { TURN_ON, REPLACE_TOKEN, HISTORY, PORT }
+
+@Composable
+private fun Dialog(
+    dialog: GatewayDialog,
+    viewModel: GatewayViewModel,
+    port: Int,
+    onDismiss: () -> Unit,
+) {
     when (dialog) {
         GatewayDialog.TURN_ON -> {
             ConfirmDialog(
@@ -75,7 +90,7 @@ fun GatewayScreen(
                 text = stringResource(R.string.gateway_warning_detail),
                 action = stringResource(R.string.gateway_turn_on),
                 onConfirm = viewModel::turnOn,
-                onDismiss = { dialog = null },
+                onDismiss = onDismiss,
             )
         }
 
@@ -85,28 +100,31 @@ fun GatewayScreen(
                 text = stringResource(R.string.gateway_token_replace_detail),
                 action = stringResource(R.string.gateway_token_create),
                 onConfirm = viewModel::createToken,
-                onDismiss = { dialog = null },
+                onDismiss = onDismiss,
+            )
+        }
+
+        GatewayDialog.HISTORY -> {
+            ConfirmDialog(
+                title = stringResource(R.string.gateway_history_warning),
+                text = stringResource(R.string.gateway_history_warning_detail),
+                action = stringResource(R.string.gateway_history_allow),
+                onConfirm = { viewModel.setHistory(true) },
+                onDismiss = onDismiss,
             )
         }
 
         GatewayDialog.PORT -> {
             NumberDialog(
                 title = stringResource(R.string.gateway_port),
-                value = options.port,
+                value = port,
                 range = GatewayOptions.PORTS,
                 onChange = viewModel::setPort,
-                onDismiss = { dialog = null },
+                onDismiss = onDismiss,
             )
         }
-
-        null -> {
-            Unit
-        }
     }
-    newToken?.let { NewTokenDialog(it, onDone = viewModel::forgetNewToken) }
 }
-
-internal enum class GatewayDialog { TURN_ON, REPLACE_TOKEN, PORT }
 
 /** The entry for the settings of the app. It says whether the API is on. */
 @Composable
@@ -130,6 +148,7 @@ private fun GatewayLayout(
     onOpen: (GatewayDialog) -> Unit,
     onActivity: () -> Unit,
     onLimits: () -> Unit,
+    onHistory: (Boolean) -> Unit,
     onVpn: (Boolean) -> Unit,
     onStartOnBoot: (Boolean) -> Unit,
     onBack: () -> Unit,
@@ -155,6 +174,13 @@ private fun GatewayLayout(
                 title = stringResource(R.string.gateway_limits),
                 detail = stringResource(R.string.gateway_limits_detail),
                 onClick = onLimits,
+            )
+            Section(stringResource(R.string.gateway_reading))
+            SwitchOption(
+                title = stringResource(R.string.gateway_history),
+                detail = stringResource(R.string.gateway_history_detail),
+                checked = options.history,
+                onChange = onHistory,
             )
             Section(stringResource(R.string.gateway_connection))
             Option(
@@ -265,6 +291,7 @@ private fun GatewayScreenPreview() {
             onOpen = {},
             onActivity = {},
             onLimits = {},
+            onHistory = {},
             onVpn = {},
             onStartOnBoot = {},
             onBack = {},

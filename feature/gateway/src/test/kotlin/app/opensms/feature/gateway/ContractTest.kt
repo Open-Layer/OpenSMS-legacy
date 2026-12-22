@@ -2,6 +2,9 @@ package app.opensms.feature.gateway
 
 import android.Manifest
 import android.app.Application
+import android.content.ContentUris
+import android.content.ContentValues
+import android.provider.Telephony.Sms
 import android.telephony.SubscriptionManager
 import androidx.test.core.app.ApplicationProvider
 import app.opensms.core.data.FakeMessageStore
@@ -12,6 +15,7 @@ import app.opensms.core.model.MessageId
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -21,10 +25,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSubscriptionManager.SubscriptionInfoBuilder
+import java.net.URLEncoder
 import java.time.Duration
 
 /** Compares the real server with docs/openapi.yaml. The transport is simulated, so nothing is sent. */
@@ -41,7 +45,12 @@ class ContractTest {
     private val seen = mutableSetOf<String>()
     private val seenCodes = mutableSetOf<String?>()
     private var allowed = true
-    private val api = GatewayApi(GatewayAccess(token, FailedAttempts(clock)), MessagesApi(messaging.api))
+    private val settings = GatewaySettings(application)
+    private val api =
+        GatewayApi(
+            GatewayAccess(token, FailedAttempts(clock)),
+            MessagesApi(messaging.api, HistoryApi(messaging.history, settings)),
+        )
     private val server =
         GatewayServer(setOf(LOCALHOST), port) {
             api.install(this, GatewayPlace(setOf("127.0.0.1:$port")) { allowed })
@@ -49,7 +58,7 @@ class ContractTest {
 
     @Before
     fun start() {
-        Robolectric.setupContentProvider(FakeMessageStore::class.java, "sms")
+        FakeMessageStore.register()
         shadowOf(application).grantPermissions(Manifest.permission.READ_PHONE_STATE)
         shadowOf(application.getSystemService(SubscriptionManager::class.java))
             .setActiveSubscriptionInfos(sim(id = 5, slot = 0, name = "Work"), sim(id = 8, slot = 1, name = "Home"))
@@ -63,6 +72,7 @@ class ContractTest {
     fun `the server does what the document says`() {
         checkMessages()
         checkErrors()
+        checkHistory()
         checkLimits()
         OPERATIONS.forEach { checkAccess(it) }
 
@@ -85,6 +95,7 @@ class ContractTest {
         assertEquals("/v1/messages/${message.text("id")}", accepted.headers["location"])
         assertEquals("sending", message.text("status"))
         assertEquals("2", message.text("sim"))
+        assertEquals("outgoing" to "+15555550101", message.text("direction") to message.text("to"))
         assertEquals("Hello ñ €" to 1, messaging.sent.single().run { text to simSlot })
         assertEquals("2026-01-01T00:00:00.000Z", message.text("acceptedAt"))
         assertEquals(message, call("GET /v1/messages/{id}", id = message.text("id")).json())
@@ -145,6 +156,29 @@ class ContractTest {
         assertEquals(sent + 1, messaging.sent.size)
     }
 
+    private fun checkHistory() {
+        val reads = listOf("GET /v1/messages", "GET /v1/conversations", "GET /v1/conversations/{id}/messages")
+        reads.forEach { assertProblem(403, "history_not_allowed", call(it, id = "1")) }
+        settings.update { it.copy(history = true) }
+
+        reads.forEach { operation ->
+            assertEquals(200, call(operation, id = "1").status)
+            // Each parameter of the document works with its example, and no other exists.
+            contract.queryOf(operation).forEach { (name, example) ->
+                val value = URLEncoder.encode(example, "UTF-8")
+                assertEquals("$operation $name", 200, call(operation, id = "1", query = "?$name=$value").status)
+                assertProblem(400, "invalid_parameter", call(operation, id = "1", query = "?$name="))
+            }
+            assertProblem(400, "invalid_parameter", call(operation, id = "1", query = "?other=1"))
+            assertProblem(400, "invalid_parameter", call(operation, id = "1", query = "?limit=1&limit=2"))
+            assertProblem(400, "invalid_parameter", call(operation, id = "1", query = "?limit=101"))
+        }
+        listOf("999", "other").forEach {
+            assertProblem(404, "conversation_not_found", call("GET /v1/conversations/{id}/messages", id = it))
+        }
+        settings.update { it.copy(history = false) }
+    }
+
     private fun checkLimits() {
         val message = """{"to":"+15555550109","text":"Hello"}"""
         repeat(5) { assertEquals(202, send(message).status) }
@@ -174,6 +208,103 @@ class ContractTest {
 
         val id = messaging.sent.single().id
         assertProblem(404, "message_not_found", call("GET /v1/messages/{id}", id = id))
+    }
+
+    @Test
+    fun `the history has the messages that the API did not send, only while the user allows it`() {
+        val sent = send("""{"to":"+15555550101","text":"From the API"}""").json()
+        val received = receive("+15555550102", "Your code is 1234", date = 2_000)
+        val id = "GET /v1/messages/{id}"
+
+        assertProblem(404, "message_not_found", call(id, id = "sms-$received"))
+        settings.update { it.copy(history = true) }
+
+        val (first, second) = messages(call("GET /v1/messages"))
+        assertEquals(sent, first)
+        assertEquals("sms-$received", second.text("id"))
+        assertEquals("incoming" to "received", second.text("direction") to second.text("status"))
+        assertEquals("+15555550102" to "null", second.text("from") to second.text("to"))
+        assertEquals("null", second.text("parts"))
+        assertEquals("1970-01-01T00:00:02.000Z", second.text("acceptedAt"))
+        assertEquals(second, call(id, id = "sms-$received").json())
+        assertEquals(sent, call(id, id = sent.text("id")).json())
+        listOf("sms-999", "sms-", "sms-x").forEach { assertProblem(404, "message_not_found", call(id, id = it)) }
+    }
+
+    @Test
+    fun `a client can read the history in pages and filter it`() {
+        settings.update { it.copy(history = true) }
+        val texts = List(5) { "message $it" }
+        texts.forEachIndexed { i, text -> receive("+1555555010${i % 2}", text, date = i * 1_000L) }
+
+        assertEquals(texts.reversed(), pages("GET /v1/messages").map { it.text("text") })
+        val conversation = messages(call("GET /v1/messages", query = "?limit=1")).single().text("conversation")
+        assertEquals(
+            listOf("message 4", "message 2", "message 0"),
+            pages("GET /v1/conversations/{id}/messages", id = conversation).map { it.text("text") },
+        )
+        listOf(
+            "number=%2B15555550101" to listOf("message 3", "message 1"),
+            // Without encoding the "+".
+            "number=+15555550101" to listOf("message 3", "message 1"),
+            "since=1970-01-01T00:00:03Z" to listOf("message 4", "message 3"),
+            "before=1970-01-01T01:00:01%2B01:00" to listOf("message 0"),
+            "direction=outgoing" to emptyList(),
+            "status=sent" to emptyList(),
+        ).forEach { (query, expected) ->
+            val found = messages(call("GET /v1/messages", query = "?$query"))
+            assertEquals(query, expected, found.map { it.text("text") })
+        }
+        val conversations = call("GET /v1/conversations", query = "?limit=1").json()
+        assertEquals(1, conversations.getValue("conversations").jsonArray.size)
+        val rest = call("GET /v1/conversations", query = "?cursor=${conversations.text("nextCursor")}").json()
+        assertEquals(
+            "+15555550101",
+            rest
+                .getValue("conversations")
+                .jsonArray
+                .single()
+                .jsonObject
+                .text("number"),
+        )
+        assertEquals("null", rest.text("nextCursor"))
+    }
+
+    private fun pages(
+        operation: String,
+        id: String = "id",
+    ): List<JsonObject> {
+        val all = mutableListOf<JsonObject>()
+        var cursor: String? = ""
+        while (cursor != null) {
+            val query = "?limit=2" + if (cursor.isEmpty()) "" else "&cursor=$cursor"
+            val answer = call(operation, id = id, query = query)
+            all += messages(answer)
+            cursor = answer.json().text("nextCursor").takeIf { it != "null" }
+        }
+        return all
+    }
+
+    private fun messages(answer: Answer) =
+        answer
+            .json()
+            .getValue("messages")
+            .jsonArray
+            .map { it.jsonObject }
+
+    private fun receive(
+        from: String,
+        text: String,
+        date: Long,
+    ): Long {
+        val values =
+            ContentValues().apply {
+                put(Sms.ADDRESS, from)
+                put(Sms.BODY, text)
+                put(Sms.DATE, date)
+                put(Sms.SUBSCRIPTION_ID, 5)
+            }
+        return ContentUris.parseId(checkNotNull(application.contentResolver.insert(Sms.CONTENT_URI, values)))
     }
 
     @Test
@@ -208,10 +339,11 @@ class ContractTest {
         headers: Map<String, String?> = emptyMap(),
         id: String = "id",
         body: String? = null,
+        query: String = "",
     ): Answer {
         val (method, path) = operation.split(" ")
         val all = mapOf("Authorization" to "Bearer $valid") + headers
-        val answer = client.send(method, path.replace("{id}", id), all, body)
+        val answer = client.send(method, path.replace("{id}", id) + query, all, body)
         contract.check(operation, answer)
         seen += "$operation ${answer.status}"
         return answer
@@ -242,6 +374,15 @@ class ContractTest {
         .buildSubscriptionInfo()
 
     private companion object {
-        val OPERATIONS = listOf("GET /v1/health", "POST /v1/messages", "GET /v1/messages/{id}", "GET /v1/sims")
+        val OPERATIONS =
+            listOf(
+                "GET /v1/health",
+                "POST /v1/messages",
+                "GET /v1/messages",
+                "GET /v1/messages/{id}",
+                "GET /v1/conversations",
+                "GET /v1/conversations/{id}/messages",
+                "GET /v1/sims",
+            )
     }
 }

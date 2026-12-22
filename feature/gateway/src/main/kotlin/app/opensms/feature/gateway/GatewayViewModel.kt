@@ -45,6 +45,8 @@ internal class GatewayViewModel
 
         fun setStartOnBoot(start: Boolean) = settings.update { it.copy(startOnBoot = start) }
 
+        fun setHistory(allowed: Boolean) = settings.update { it.copy(history = allowed) }
+
         fun resume() {
             if (status.value == GatewayStatus.Off) gateway.resume()
         }

@@ -69,9 +69,9 @@ decisions there.
 ## Current Status
 
 The v1 decisions are approved and recorded. The app sends,
-receives, shows and notifies SMS. The gateway sends SMS and
-tells their status. MMS, webhooks and history through the
-API do not exist yet.
+receives, shows and notifies SMS. The gateway sends SMS,
+tells their status and reads the history. MMS and webhooks
+do not exist yet.
 
 Still pending:
 

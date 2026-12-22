@@ -63,18 +63,16 @@ internal suspend fun ApplicationCall.respond(
     status: HttpStatusCode = HttpStatusCode.OK,
 ) = respondText(body.toString(), ContentType.Application.Json, status)
 
-/** The other methods get an error that says which one is valid. */
-internal fun Route.answer(
-    method: HttpMethod,
-    block: suspend RoutingContext.() -> Unit,
-) {
-    method(method) { handle { block() } }
+/** The other methods get an error that says which ones are valid. */
+internal fun Route.answer(vararg answers: Pair<HttpMethod, suspend RoutingContext.() -> Unit>) {
+    val methods = answers.joinToString { (method) -> method.value }
+    answers.forEach { (method, block) -> method(method) { handle { block() } } }
     handle {
         throw Problem(
             HttpStatusCode.MethodNotAllowed,
             "method_not_allowed",
-            "This address only accepts ${method.value}",
-            mapOf(HttpHeaders.Allow to method.value),
+            "This address only accepts $methods",
+            mapOf(HttpHeaders.Allow to methods),
         )
     }
 }

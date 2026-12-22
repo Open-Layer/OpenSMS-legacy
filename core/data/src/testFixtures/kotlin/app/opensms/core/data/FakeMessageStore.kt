@@ -27,11 +27,13 @@ class FakeMessageStore : ContentProvider() {
             "CREATE TABLE pdu (_id INTEGER PRIMARY KEY, thread_id INTEGER, date INTEGER, msg_box INTEGER, " +
                 "m_type INTEGER, read INTEGER DEFAULT 0, seen INTEGER DEFAULT 0)",
             "CREATE TABLE canonical_addresses (_id INTEGER PRIMARY KEY, address TEXT)",
+            "CREATE TABLE groups (_id INTEGER, recipient_ids TEXT, date INTEGER)",
             "CREATE VIEW threads AS SELECT a._id AS _id, a._id AS recipient_ids, " +
                 "(SELECT body FROM sms WHERE thread_id = a._id ORDER BY date DESC LIMIT 1) AS snippet, " +
                 "0 AS snippet_cs, (SELECT MAX(date) FROM sms WHERE thread_id = a._id) AS date, " +
                 "NOT EXISTS (SELECT 1 FROM sms WHERE thread_id = a._id AND read = 0) AS read, " +
-                "(SELECT COUNT(*) FROM sms WHERE thread_id = a._id) AS message_count FROM canonical_addresses a",
+                "(SELECT COUNT(*) FROM sms WHERE thread_id = a._id) AS message_count FROM canonical_addresses a " +
+                "UNION ALL SELECT _id, recipient_ids, NULL, 0, date, 1, 1 FROM groups",
         ).forEach(database::execSQL)
         return true
     }
@@ -85,6 +87,21 @@ class FakeMessageStore : ContentProvider() {
 
     override fun getType(uri: Uri): String? = null
 
+    /** Only the conversation, with the identifier [GROUP_ID]. The addresses must have messages. */
+    fun addGroup(
+        first: String,
+        second: String,
+        date: Long,
+    ) {
+        val values =
+            ContentValues().apply {
+                put("_id", GROUP_ID)
+                put("recipient_ids", "${threadId(first)} ${threadId(second)}")
+                put("date", date)
+            }
+        database.insertOrThrow("groups", null, values)
+    }
+
     private fun threadId(address: String): Long {
         val find = "SELECT COALESCE(MAX(_id), 0) FROM canonical_addresses WHERE address = ?"
         val existing = database.compileStatement(find).apply { bindString(1, address) }.simpleQueryForLong()
@@ -111,6 +128,8 @@ class FakeMessageStore : ContentProvider() {
     private fun notifyChange() = requireNotNull(context).contentResolver.notifyChange(MmsSms.CONTENT_URI, null)
 
     companion object {
+        const val GROUP_ID = 1_000L
+
         fun register(): FakeMessageStore {
             val store = Robolectric.buildContentProvider(FakeMessageStore::class.java).create("sms").get()
             listOf("mms", "mms-sms").forEach { ShadowContentResolver.registerProviderInternal(it, store) }
