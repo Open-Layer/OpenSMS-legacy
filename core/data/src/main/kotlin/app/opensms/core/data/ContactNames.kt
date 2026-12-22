@@ -5,9 +5,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.PhoneLookup
-import android.telephony.PhoneNumberUtils
 import android.util.Log
+import app.opensms.core.model.ContactNumber
 import app.opensms.core.model.MessageAddress
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -65,15 +66,39 @@ class ContactNames
         /** @return the name, or `null` if it is not a contact or its name is not loaded. */
         operator fun get(address: MessageAddress): String? = names[address]?.getOrNull()
 
-        @Suppress("TooGenericExceptionCaught") // Without a name, the app shows the number.
+        /** @return the contacts whose name or number starts with [query]. */
+        suspend fun search(query: String): List<ContactNumber> =
+            withContext(Dispatchers.IO) {
+                if (!allowed || query.isBlank()) return@withContext emptyList()
+                guarded {
+                    context.contentResolver
+                        .query(
+                            Uri
+                                .withAppendedPath(Phone.CONTENT_FILTER_URI, Uri.encode(query.trim()))
+                                .buildUpon()
+                                .appendQueryParameter(ContactsContract.REMOVE_DUPLICATE_ENTRIES, "true")
+                                .build(),
+                            arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER),
+                            null,
+                            null,
+                            null,
+                        )?.use { cursor ->
+                            generateSequence { if (cursor.moveToNext()) cursor else null }
+                                .map { it.getString(0).orEmpty() to it.getString(1).orEmpty() }
+                                .filter { (_, number) -> number.isNotBlank() }
+                                .map { (name, number) -> ContactNumber(name, MessageAddress(number)) }
+                                .filter { it.number.isNumber }
+                                .distinct()
+                                .take(MAX_RESULTS)
+                                .toList()
+                        }
+                }.orEmpty()
+            }
+
         private fun find(address: MessageAddress): String? {
             // Android would convert the letters of a sender such as a company into digits.
-            if (!allowed ||
-                !PhoneNumberUtils.isGlobalPhoneNumber(address.value.filterNot { it in SEPARATORS })
-            ) {
-                return null
-            }
-            return try {
+            if (!allowed || !address.isNumber) return null
+            return guarded {
                 context.contentResolver
                     .query(
                         Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(address.value)),
@@ -82,13 +107,19 @@ class ContactNames
                         null,
                         null,
                     )?.use { if (it.moveToFirst()) it.getString(0)?.takeIf(String::isNotBlank) else null }
+            }
+        }
+
+        @Suppress("TooGenericExceptionCaught") // Without the contacts, the app shows and accepts numbers.
+        private fun <T> guarded(block: () -> T?): T? =
+            try {
+                block()
             } catch (e: RuntimeException) {
                 Log.w("OpenSMS", "The contacts could not be read: ${e.javaClass.simpleName}")
                 null
             }
-        }
 
         private companion object {
-            const val SEPARATORS = " ()-."
+            const val MAX_RESULTS = 50
         }
     }

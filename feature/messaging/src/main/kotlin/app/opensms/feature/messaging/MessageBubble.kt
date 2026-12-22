@@ -17,6 +17,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +34,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.opensms.core.model.FailureReason
 import app.opensms.core.model.Message
+import app.opensms.core.model.MessageId
 import app.opensms.core.model.MessageStatus
 import kotlinx.coroutines.launch
 
@@ -43,6 +46,7 @@ internal fun MessageBubble(
     message: Message,
     previousDate: Long?,
     onDelete: () -> Unit,
+    onSendAgain: () -> Unit,
 ) {
     val context = LocalContext.current
     // Formatting a date is slow enough to be noticed while scrolling.
@@ -62,20 +66,45 @@ internal fun MessageBubble(
         val side = if (message.incoming) Alignment.Start else Alignment.End
         Column(Modifier.align(side).fillMaxWidth(WIDTH), horizontalAlignment = side) {
             Bubble(message, onDelete)
+            val failed = message.status == MessageStatus.FAILED || message.status == MessageStatus.UNKNOWN
             Text(
-                text = listOfNotNull(time, message.status?.label()).joinToString(" · "),
+                text = listOfNotNull(time, message.statusText()).joinToString(" · "),
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                color =
-                    if (message.status == MessageStatus.FAILED || message.status == MessageStatus.UNKNOWN) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall,
+                textAlign = if (message.incoming) TextAlign.Start else TextAlign.End,
             )
+            if (failed && message.id.type == MessageId.Type.SMS) SendAgainButton(message, onSendAgain)
         }
     }
 }
+
+@Composable
+private fun SendAgainButton(
+    message: Message,
+    onSendAgain: () -> Unit,
+) {
+    var confirming by remember { mutableStateOf(false) }
+    TextButton(onClick = { if (message.couldHaveArrived) confirming = true else onSendAgain() }) {
+        Text(stringResource(R.string.send_again))
+    }
+    if (confirming) {
+        ConfirmDialog(
+            title = R.string.send_again_title,
+            body = R.string.send_again_body,
+            confirm = R.string.send_again,
+            onConfirm = onSendAgain,
+            onDismiss = { confirming = false },
+        )
+    }
+}
+
+/** Whether another attempt could duplicate the message, or some part of it. */
+private val Message.couldHaveArrived: Boolean
+    get() =
+        status == MessageStatus.UNKNOWN ||
+            failure == FailureReason.UNSPECIFIED ||
+            failure == FailureReason.PARTIALLY_SENT
 
 @Composable
 private fun Bubble(
@@ -156,18 +185,34 @@ private fun rememberCopy(): (String) -> Unit {
 }
 
 @Composable
-private fun MessageStatus.label(): String {
+private fun Message.statusText(): String? {
     @StringRes val text =
-        when (this) {
-            MessageStatus.QUEUED -> R.string.status_queued
+        when (status) {
+            null -> return null
+            MessageStatus.QUEUED -> if (failure == null) R.string.status_queued else R.string.status_retry
             MessageStatus.SENDING -> R.string.status_sending
             MessageStatus.SENT -> R.string.status_sent
             MessageStatus.DELIVERED -> R.string.status_delivered
-            MessageStatus.FAILED -> R.string.status_failed
+            MessageStatus.FAILED -> failure.text()
             MessageStatus.UNKNOWN -> R.string.status_unknown
         }
     return stringResource(text)
 }
+
+@StringRes
+private fun FailureReason?.text(): Int =
+    when (this) {
+        null, FailureReason.UNSPECIFIED -> R.string.status_failed
+        FailureReason.NO_SERVICE -> R.string.failure_no_service
+        FailureReason.RADIO_OFF -> R.string.failure_radio_off
+        FailureReason.SIM_UNAVAILABLE -> R.string.failure_sim
+        FailureReason.BLOCKED_DESTINATION -> R.string.failure_destination
+        FailureReason.LIMIT_EXCEEDED -> R.string.failure_limit
+        FailureReason.INVALID_MESSAGE -> R.string.failure_invalid
+        FailureReason.NOT_ALLOWED -> R.string.failure_not_allowed
+        FailureReason.PARTIALLY_SENT -> R.string.failure_partial
+        FailureReason.ROLE_LOST -> R.string.failure_role
+    }
 
 /** Part of the width that a message can use, so that the side it is on is clear. */
 private const val WIDTH = 0.82f

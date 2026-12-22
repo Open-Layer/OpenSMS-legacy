@@ -17,6 +17,10 @@ android {
                 .get()
                 .toInt()
     }
+
+    testFixtures {
+        enable = true
+    }
 }
 
 dependencies {
@@ -26,6 +30,11 @@ dependencies {
     implementation(libs.hilt.android)
     implementation(libs.kotlinx.coroutines.core)
     ksp(libs.hilt.compiler)
+
+    testFixturesImplementation(project(":core:data"))
+    testFixturesImplementation(project(":core:telephony"))
+    testFixturesImplementation(testFixtures(project(":core:data")))
+    testFixturesImplementation(libs.robolectric)
 
     testImplementation(testFixtures(project(":core:data")))
     testImplementation(libs.androidx.test.core)

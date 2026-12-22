@@ -1,12 +1,5 @@
 package app.opensms.feature.messaging
 
-import android.Manifest
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -54,6 +53,7 @@ import app.opensms.core.model.MessageAddress
 @Composable
 fun ConversationsScreen(
     onOpen: (conversationId: Long) -> Unit,
+    onWrite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = hiltViewModel<ConversationsViewModel>()
@@ -63,6 +63,7 @@ fun ConversationsScreen(
     ConversationsLayout(
         state = state,
         onOpen = onOpen,
+        onWrite = onWrite,
         onDelete = viewModel::delete,
         onRetry = viewModel::retry,
         onShowNames = rememberContactsRequest().takeUnless { namesAllowed },
@@ -76,6 +77,7 @@ fun ConversationsScreen(
 private fun ConversationsLayout(
     state: LoadState<List<ConversationItem>>,
     onOpen: (Long) -> Unit,
+    onWrite: () -> Unit,
     onDelete: (Long) -> Unit,
     onRetry: () -> Unit,
     onShowNames: (() -> Unit)?,
@@ -101,6 +103,11 @@ private fun ConversationsLayout(
                     }
                 },
             )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onWrite) {
+                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.new_message))
+            }
         },
     ) { padding ->
         when (state) {
@@ -143,7 +150,18 @@ private fun ConversationList(
     onOpen: (Long) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = padding) {
+    val direction = LocalLayoutDirection.current
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding =
+            PaddingValues(
+                start = padding.calculateStartPadding(direction),
+                top = padding.calculateTopPadding(),
+                end = padding.calculateEndPadding(direction),
+                // The button must not cover the last conversation.
+                bottom = padding.calculateBottomPadding() + 88.dp,
+            ),
+    ) {
         items(items, key = { it.conversation.id }) { item ->
             ConversationRow(
                 item = item,
@@ -227,37 +245,6 @@ private fun ConversationText(
     }
 }
 
-/** Asks for the contacts, or opens the settings if Android does not show its dialog anymore. */
-@Composable
-private fun rememberContactsRequest(): () -> Unit {
-    val activity = LocalActivity.current
-    var settings by rememberSaveable { mutableStateOf(false) }
-    // Android does not say that it did not ask. It only changes this value when the user answers.
-    var asked by remember { mutableStateOf(false) }
-
-    fun rationale() = activity?.shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) == true
-    val launcher =
-        rememberLauncherForActivityResult(RequestPermission()) { granted ->
-            settings = !granted && !asked && !rationale()
-        }
-    if (settings) {
-        ConfirmDialog(
-            title = R.string.contacts_settings_title,
-            body = R.string.contacts_settings_body,
-            confirm = R.string.role_settings,
-            onConfirm = {
-                val app = Uri.fromParts("package", activity?.packageName, null)
-                activity?.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
-            },
-            onDismiss = { settings = false },
-        )
-    }
-    return {
-        asked = rationale()
-        launcher.launch(Manifest.permission.READ_CONTACTS)
-    }
-}
-
 @Preview
 @Composable
 private fun ConversationsScreenPreview() {
@@ -266,6 +253,7 @@ private fun ConversationsScreenPreview() {
         ConversationsLayout(
             state = LoadState.Ready(listOf(ConversationItem(conversation, "Ana", "+15555550100"))),
             onOpen = {},
+            onWrite = {},
             onDelete = {},
             onRetry = {},
             onShowNames = {},

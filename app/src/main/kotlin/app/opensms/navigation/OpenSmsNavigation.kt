@@ -10,10 +10,18 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.opensms.feature.messaging.ConversationScreen
 import app.opensms.feature.messaging.ConversationsScreen
+import app.opensms.feature.messaging.MessageRequest
+import app.opensms.feature.messaging.NewMessageScreen
 
+/** @param request what another app wants to write. It is only used the first time, and not when the screen rotates. */
 @Composable
-fun OpenSmsNavigation() {
-    val backStack = rememberNavBackStack(Conversations)
+fun OpenSmsNavigation(request: MessageRequest?) {
+    val backStack =
+        if (request == null) {
+            rememberNavBackStack(Conversations)
+        } else {
+            rememberNavBackStack(Conversations, NewMessage(request.recipients, request.text))
+        }
     NavDisplay(
         backStack = backStack,
         onBack = backStack::close,
@@ -25,8 +33,21 @@ fun OpenSmsNavigation() {
             ),
         entryProvider =
             entryProvider {
-                entry<Conversations> { ConversationsScreen(onOpen = { backStack.open(Conversation(it)) }) }
-                entry<Conversation> { ConversationScreen(it.id, onBack = backStack::close) }
+                entry<Conversations> {
+                    ConversationsScreen(
+                        onOpen = { backStack.open(Conversation(it)) },
+                        onWrite = { backStack.open(NewMessage()) },
+                    )
+                }
+                entry<NewMessage> { destination ->
+                    NewMessageScreen(
+                        recipients = destination.recipients,
+                        // From the conversation, the user goes back to the list.
+                        onOpen = { backStack[backStack.lastIndex] = Conversation(it, destination.text) },
+                        onBack = backStack::close,
+                    )
+                }
+                entry<Conversation> { ConversationScreen(it.id, it.text, onBack = backStack::close) }
             },
     )
 }

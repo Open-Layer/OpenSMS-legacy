@@ -40,6 +40,7 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     testImplementation(testFixtures(project(":core:data")))
+    testImplementation(testFixtures(project(":core:messaging")))
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

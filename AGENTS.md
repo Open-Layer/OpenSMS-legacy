@@ -66,9 +66,9 @@ decisions there.
 
 ## Current Status
 
-The v1 decisions are approved and recorded. The project
-skeleton exists, but the app cannot read or send messages
-yet.
+The v1 decisions are approved and recorded. The app sends,
+receives and shows SMS. Notifications, MMS and the gateway
+do not exist yet.
 
 Still pending:
 

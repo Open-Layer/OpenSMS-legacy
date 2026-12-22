@@ -8,6 +8,7 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.PhoneLookup
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
@@ -38,6 +39,17 @@ class FakeContacts : ContentProvider() {
     ): Cursor {
         val number = requireNotNull(uri.lastPathSegment)
         queries += number
+        if (uri.toString().startsWith(Phone.CONTENT_FILTER_URI.toString())) {
+            return MatrixCursor(arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER)).apply {
+                names
+                    .filterValues {
+                        it.startsWith(
+                            number,
+                            ignoreCase = true,
+                        )
+                    }.forEach { addRow(arrayOf(it.value, it.key)) }
+            }
+        }
         return MatrixCursor(arrayOf(PhoneLookup.DISPLAY_NAME)).apply { names[number]?.let { addRow(arrayOf(it)) } }
     }
 

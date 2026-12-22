@@ -46,6 +46,9 @@ class OutgoingRepository
             return true
         }
 
+        /** @return the recipient and the text of a message of the store, or `null` if it cannot be read. */
+        suspend fun read(smsId: Long): Pair<MessageAddress, String>? = guarded { store.readOutgoing(smsId) }
+
         suspend fun find(id: String): OutgoingRecord? = dao.find(id)
 
         suspend fun withStatus(status: MessageStatus): List<OutgoingRecord> = dao.withStatus(status)

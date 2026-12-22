@@ -13,9 +13,15 @@ value class MessageAddress(
         require(value.isNotBlank()) { "The address is blank" }
     }
 
+    /** Whether it is a phone number or a short code. It is not possible to answer to other senders. */
+    val isNumber: Boolean
+        get() = value.any { it in DIGITS } && value.all { it in DIGITS || it in SEPARATORS || it == '+' }
+
     override fun toString(): String = if (value.length > VISIBLE * 2) "***${value.takeLast(VISIBLE)}" else "***"
 
     private companion object {
         const val VISIBLE = 2
+        const val SEPARATORS = " ()-./"
+        val DIGITS = '0'..'9'
     }
 }
