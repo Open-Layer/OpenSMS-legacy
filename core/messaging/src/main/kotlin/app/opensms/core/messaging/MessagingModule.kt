@@ -7,6 +7,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import java.time.Clock
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -14,9 +15,11 @@ internal interface MessagingModule {
     @Binds
     fun incomingSmsHandler(recorder: IncomingSmsRecorder): IncomingSmsHandler
 
+    @Binds
+    fun sendReportHandler(queue: SendQueue): SendReportHandler
+
     companion object {
-        /** The queue will handle the reports. Nothing sends messages before it exists. */
         @Provides
-        fun sendReportHandler() = SendReportHandler {}
+        fun clock(): Clock = Clock.systemUTC()
     }
 }

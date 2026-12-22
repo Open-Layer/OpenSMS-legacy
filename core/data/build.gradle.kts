@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 android {
@@ -16,13 +17,25 @@ android {
                 .get()
                 .toInt()
     }
+
+    testFixtures {
+        enable = true
+    }
+}
+
+room3 {
+    schemaDirectory("$projectDir/schemas")
 }
 
 dependencies {
     api(project(":core:model"))
+    implementation(libs.androidx.room.runtime)
     implementation(libs.hilt.android)
     implementation(libs.kotlinx.coroutines.core)
+    ksp(libs.androidx.room.compiler)
     ksp(libs.hilt.compiler)
+
+    testFixturesImplementation(libs.androidx.room.runtime)
 
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.junit)

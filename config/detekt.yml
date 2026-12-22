@@ -1,4 +1,7 @@
 # Overrides on top of the default detekt configuration.
+complexity:
+  TooManyFunctions:
+    ignorePrivate: true
 naming:
   FunctionNaming:
     excludes: ['**/test*/**']
