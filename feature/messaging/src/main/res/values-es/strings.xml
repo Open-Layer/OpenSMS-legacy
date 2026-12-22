@@ -12,7 +12,7 @@
     <string name="role_messages_title">Tus mensajes se quedan en el teléfono</string>
     <string name="role_messages_body">Puedes volver a otra app cuando quieras sin perderlos.</string>
     <string name="role_pending_title">Esta es una versión de desarrollo</string>
-    <string name="role_pending_body">No guarda los mensajes que llegan mientras es la app predeterminada. No la uses en tu teléfono principal.</string>
+    <string name="role_pending_body">Guarda los SMS que llegan, pero todavía no muestra ni envía mensajes. Los MMS, como fotos y mensajes de grupo, se pierden mientras es la app predeterminada.</string>
     <string name="role_request">Usar como predeterminada</string>
     <string name="role_settings_body">Si Android no te pregunta, abre los ajustes y elige OpenSMS como app de SMS.</string>
     <string name="role_settings">Abrir ajustes</string>

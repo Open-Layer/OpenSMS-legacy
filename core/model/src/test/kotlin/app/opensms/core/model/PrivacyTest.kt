@@ -28,4 +28,12 @@ class PrivacyTest {
         assertFalse(message.toString().contains("secret"))
         assertFalse(message.toString().contains("5555550100"))
     }
+
+    @Test
+    fun `the text of an incoming message hides the content and the number`() {
+        val message = IncomingSms(MessageAddress("+15555550100"), "secret content", 1, 2, 1)
+
+        assertFalse(message.toString().contains("secret"))
+        assertFalse(message.toString().contains("5555550100"))
+    }
 }
