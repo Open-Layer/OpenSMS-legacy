@@ -12,7 +12,7 @@
     <string name="role_messages_title">Your messages stay on the phone</string>
     <string name="role_messages_body">You can go back to another app at any time without losing them.</string>
     <string name="role_pending_title">This is a development version</string>
-    <string name="role_pending_body">It does not save the messages that arrive while it is the default app. Do not use it on your main phone.</string>
+    <string name="role_pending_body">It saves the SMS that arrive, but it does not show or send messages yet. MMS, such as photos and group messages, are lost while it is the default app.</string>
     <string name="role_request">Set as default app</string>
     <string name="role_settings_body">If Android does not ask you, open the settings and choose OpenSMS as the SMS app.</string>
     <string name="role_settings">Open settings</string>

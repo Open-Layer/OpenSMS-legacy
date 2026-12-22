@@ -25,14 +25,6 @@ import app.opensms.navigation.OpenSmsNavigation
 /** Shows the messages only while OpenSMS is the default messaging app. */
 @Composable
 internal fun OpenSmsApp(smsRole: SmsRole) {
-    if (SMS_ROLE_SUPPORTED) SmsRoleGate(smsRole) { OpenSmsNavigation() } else OpenSmsNavigation()
-}
-
-@Composable
-private fun SmsRoleGate(
-    smsRole: SmsRole,
-    content: @Composable () -> Unit,
-) {
     val context = LocalContext.current
     var status by remember { mutableStateOf(smsRole.status) }
     // The user has already rejected the role, or had it. Android may not show its dialog again after a rejection.
@@ -54,7 +46,7 @@ private fun SmsRoleGate(
 
     when (status) {
         SmsRoleStatus.HELD -> {
-            content()
+            OpenSmsNavigation()
         }
 
         SmsRoleStatus.NOT_HELD -> {

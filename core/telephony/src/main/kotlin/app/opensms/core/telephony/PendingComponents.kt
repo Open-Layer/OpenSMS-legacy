@@ -6,17 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 
-// Android only offers the messaging role to apps that declare these components.
-// Android does not deliver messages to the receivers yet, because the app does not request the permission to receive
-// them. Those messages are lost, so the components exist only in debug builds until the real ones replace them.
+// Android only offers the messaging role to apps that declare these components, so they exist before their functions.
 
-class PendingSmsReceiver : BroadcastReceiver() {
-    override fun onReceive(
-        context: Context,
-        intent: Intent,
-    ) = Unit
-}
-
+/** Android does not deliver MMS to it, because the app does not request the permission to receive them yet. */
 class PendingMmsReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
@@ -24,7 +16,7 @@ class PendingMmsReceiver : BroadcastReceiver() {
     ) = Unit
 }
 
-/** Android starts it when the user answers a call with a message. It does not send the message. */
+/** Android starts it when the user answers a call with a message. It does not send the message yet. */
 class PendingRespondService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
