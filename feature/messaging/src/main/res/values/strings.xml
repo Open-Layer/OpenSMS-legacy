@@ -10,7 +10,7 @@
     <string name="role_messages_title">Your messages stay on the phone</string>
     <string name="role_messages_body">You can go back to another app at any time without losing them.</string>
     <string name="role_pending_title">This is a development version</string>
-    <string name="role_pending_body">It receives and sends SMS, but it does not notify you when they arrive yet. MMS, such as photos and group messages, are lost while it is the default app.</string>
+    <string name="role_pending_body">It receives and sends SMS, but MMS, such as photos and group messages, are lost while it is the default app.</string>
     <string name="role_request">Set as default app</string>
     <string name="role_settings_body">If Android does not ask you, open the settings and choose OpenSMS as the SMS app.</string>
     <string name="role_settings">Open settings</string>
@@ -70,6 +70,14 @@
     <string name="failure_not_allowed">Not sent. OpenSMS has no permission to send.</string>
     <string name="failure_partial">Only a part was sent.</string>
     <string name="failure_role">Not sent. OpenSMS was no longer the default app.</string>
+    <string name="notification_you">You</string>
+    <string name="notification_hidden">You have a new message</string>
+    <string name="notification_reply">Reply</string>
+    <string name="notification_mark_read">Mark as read</string>
+    <string name="notification_not_sent">Your reply was not sent</string>
+    <string name="notifications_off">Notifications are off. OpenSMS cannot tell you when a message arrives.</string>
+    <string name="notifications_turn_on">Turn on</string>
+    <string name="notifications_not_now">Not now</string>
     <plurals name="send_parts">
         <item quantity="one">Uses %d SMS</item>
         <item quantity="other">Uses %d SMS</item>

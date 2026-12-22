@@ -66,6 +66,10 @@ class ContactNames
         /** @return the name, or `null` if it is not a contact or its name is not loaded. */
         operator fun get(address: MessageAddress): String? = names[address]?.getOrNull()
 
+        /** @return the name that the contacts have now, or `null` if it is not a contact. */
+        suspend fun lookUp(address: MessageAddress): String? =
+            withContext(Dispatchers.IO) { find(address) }.also { names[address] = Optional.ofNullable(it) }
+
         /** @return the contacts whose name or number starts with [query]. */
         suspend fun search(query: String): List<ContactNumber> =
             withContext(Dispatchers.IO) {

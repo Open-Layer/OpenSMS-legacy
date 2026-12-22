@@ -7,6 +7,7 @@ package app.opensms.core.model
  * @property date when it was sent or received, in milliseconds.
  * @property status `null` if it is an incoming message.
  * @property failure why it was not sent, if OpenSMS knows it.
+ * @property subscriptionId the Android identifier of the SIM that received or sent it, if known.
  */
 data class Message(
     val id: MessageId,
@@ -14,6 +15,7 @@ data class Message(
     val date: Long,
     val status: MessageStatus? = null,
     val failure: FailureReason? = null,
+    val subscriptionId: Int? = null,
 ) {
     val incoming: Boolean get() = status == null
 

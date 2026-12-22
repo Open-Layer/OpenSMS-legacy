@@ -8,7 +8,7 @@ import app.opensms.core.model.IncomingSms
 import app.opensms.core.model.MessageAddress
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -22,7 +22,7 @@ class SmsStoreTest {
     @Test
     fun `it stores the message as unread with its SIM and both dates`() =
         runTest {
-            assertTrue(store.saveIncoming(sms()))
+            assertNotNull(store.saveIncoming(sms()))
 
             val row = rows().single()
             assertEquals("+15555550100", row[Sms.ADDRESS])
@@ -37,8 +37,10 @@ class SmsStoreTest {
     @Test
     fun `a message that Android delivers twice is stored once`() =
         runTest {
-            assertTrue(store.saveIncoming(sms(receivedAt = 2_000)))
-            assertTrue(store.saveIncoming(sms(receivedAt = 9_000)))
+            val first = store.saveIncoming(sms(receivedAt = 2_000))
+
+            assertNotNull(first)
+            assertEquals(first, store.saveIncoming(sms(receivedAt = 9_000)))
 
             assertEquals(1, rows().size)
         }
@@ -56,7 +58,7 @@ class SmsStoreTest {
     @Test
     fun `a message without sender or SIM is stored`() =
         runTest {
-            assertTrue(store.saveIncoming(sms(sender = null, subscriptionId = null)))
+            assertNotNull(store.saveIncoming(sms(sender = null, subscriptionId = null)))
 
             val row = rows().single()
             assertEquals("Unknown", row[Sms.ADDRESS])
@@ -67,7 +69,7 @@ class SmsStoreTest {
     fun `an error in the search for duplicates does not lose the message`() =
         runTest {
             provider.failQueries = true
-            assertTrue(store.saveIncoming(sms()))
+            assertNotNull(store.saveIncoming(sms()))
 
             provider.failQueries = false
             assertEquals(1, rows().size)

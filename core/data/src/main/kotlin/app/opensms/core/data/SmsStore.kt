@@ -30,10 +30,9 @@ class SmsStore
         /**
          * Stores the message once. Android delivers it again if the phone restarts before the app finishes.
          *
-         * @return whether the message is in the store.
+         * @return the identifier of the message in the store, or `null` if it was not stored.
          */
-        suspend fun saveIncoming(sms: IncomingSms): Boolean =
-            withContext(Dispatchers.IO) { contains(sms) || insert(sms) }
+        suspend fun saveIncoming(sms: IncomingSms): Long? = withContext(Dispatchers.IO) { find(sms) ?: insert(sms) }
 
         /** @return the identifier of the message in the store, or `null` if it was not stored. */
         internal suspend fun addOutgoing(
@@ -102,7 +101,7 @@ class SmsStore
         private fun uri(smsId: Long) = ContentUris.withAppendedId(Sms.CONTENT_URI, smsId)
 
         @Suppress("TooGenericExceptionCaught") // Any error here must not prevent storing the message.
-        private fun contains(sms: IncomingSms): Boolean =
+        private fun find(sms: IncomingSms): Long? =
             try {
                 resolver
                     .query(
@@ -111,13 +110,13 @@ class SmsStore
                         SAME_MESSAGE,
                         arrayOf(sms.address, sms.text, sms.sentAt.toString(), sms.subscription.toString()),
                         null,
-                    )?.use { it.count > 0 } ?: false
+                    )?.use { if (it.moveToFirst()) it.getLong(0) else null }
             } catch (e: RuntimeException) {
                 Log.w("OpenSMS", "The search for duplicates failed: ${e.javaClass.simpleName}")
-                false
+                null
             }
 
-        private fun insert(sms: IncomingSms): Boolean {
+        private fun insert(sms: IncomingSms): Long? {
             val values =
                 ContentValues().apply {
                     put(Sms.ADDRESS, sms.address)
@@ -128,7 +127,7 @@ class SmsStore
                     put(Sms.READ, 0)
                     put(Sms.SEEN, 0)
                 }
-            return resolver.insert(Sms.Inbox.CONTENT_URI, values) != null
+            return resolver.insert(Sms.Inbox.CONTENT_URI, values)?.let(ContentUris::parseId)
         }
 
         private val IncomingSms.address: String get() = sender?.value ?: UNKNOWN_SENDER

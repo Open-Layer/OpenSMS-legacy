@@ -1,6 +1,7 @@
 package app.opensms.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -10,18 +11,24 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.opensms.feature.messaging.ConversationScreen
 import app.opensms.feature.messaging.ConversationsScreen
-import app.opensms.feature.messaging.MessageRequest
 import app.opensms.feature.messaging.NewMessageScreen
 
-/** @param request what another app wants to write. It is only used the first time, and not when the screen rotates. */
+/** @param request the screen that a notification or another app wants to open. */
 @Composable
-fun OpenSmsNavigation(request: MessageRequest?) {
-    val backStack =
-        if (request == null) {
-            rememberNavBackStack(Conversations)
-        } else {
-            rememberNavBackStack(Conversations, NewMessage(request.recipients, request.text))
+internal fun OpenSmsNavigation(
+    request: NavKey?,
+    onOpened: () -> Unit,
+) {
+    // The first time, it is there from the start, so that the list does not appear before it. This must be a single
+    // call: with one for each case, the screens would be lost when the request ends.
+    @Suppress("SpreadOperator")
+    val backStack = rememberNavBackStack(*listOfNotNull(Conversations, request).toTypedArray())
+    LaunchedEffect(request) {
+        if (request != null) {
+            backStack.show(request)
+            onOpened()
         }
+    }
     NavDisplay(
         backStack = backStack,
         onBack = backStack::close,
@@ -50,6 +57,12 @@ fun OpenSmsNavigation(request: MessageRequest?) {
                 entry<Conversation> { ConversationScreen(it.id, it.text, onBack = backStack::close) }
             },
     )
+}
+
+/** Goes back to the conversation if it is already open, so that what the user was writing in it is still there. */
+private fun NavBackStack<NavKey>.show(destination: NavKey) {
+    val open = indexOfLast { it == destination || (it is Conversation && it.id == (destination as? Conversation)?.id) }
+    if (open < 0) add(destination) else while (lastIndex > open) removeAt(lastIndex)
 }
 
 /** Two quick taps must not open the same screen twice. */

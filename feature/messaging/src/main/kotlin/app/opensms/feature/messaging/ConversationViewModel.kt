@@ -23,16 +23,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** @property messages the last ones, the most recent first. */
+/**
+ * @property messages the last ones, the most recent first.
+ * @property recipient who receives the messages, or `null` if the user cannot write in this conversation.
+ */
 internal data class ConversationState(
     val title: String?,
     val number: String?,
     val messages: List<Message>,
-    val recipients: List<MessageAddress> = emptyList(),
-) {
-    /** Who receives the messages, or `null` if the user cannot write in this conversation. */
-    val recipient: MessageAddress? get() = recipients.singleOrNull()?.takeIf { it.isNumber }
-}
+    val recipient: MessageAddress? = null,
+    val group: Boolean = false,
+)
 
 /** @property selected the SIM that sends the next message, or `null` if there is none. */
 internal data class SimChoice(
@@ -48,6 +49,7 @@ internal class ConversationViewModel
         private val repository: MessageRepository,
         private val contacts: ContactNames,
         private val sender: MessageSender,
+        private val notifications: MessageNotifications,
     ) : ViewModel() {
         private val attempts = MutableStateFlow(0)
         private val limit = MutableStateFlow(PAGE)
@@ -64,7 +66,13 @@ internal class ConversationViewModel
                         val recipients = conversation?.recipients.orEmpty()
                         contacts.load(recipients)
                         val item = conversation?.withNames(contacts)
-                        ConversationState(item?.title, item?.number, messages, recipients)
+                        ConversationState(
+                            item?.title,
+                            item?.number,
+                            messages,
+                            conversation?.recipient,
+                            recipients.size > 1,
+                        )
                     }.asLoadState()
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_READY), LoadState.Loading)
 
@@ -87,7 +95,7 @@ internal class ConversationViewModel
         }
 
         /** The SIMs can change while the app is not visible. Keeps the choice of the user if it is still possible. */
-        fun checkSims() {
+        private fun checkSims() {
             val sims = sender.sims()
             _sim.update { choice ->
                 SimChoice(sims, sims.find { it.slot == choice.selected?.slot } ?: sender.defaultSim())
@@ -107,7 +115,16 @@ internal class ConversationViewModel
         suspend fun sendAgain(id: MessageId): Boolean = sender.sendAgain(id, sim.value.selected)
 
         fun markRead() {
-            viewModelScope.launch { repository.markRead(conversationId) }
+            viewModelScope.launch {
+                repository.markRead(conversationId)
+                notifications.clear(conversationId)
+            }
+        }
+
+        /** While the user is looking at the conversation, its messages are not notified. */
+        fun onVisible(visible: Boolean) {
+            notifications.setVisible(conversationId, visible)
+            if (visible) checkSims()
         }
 
         fun delete(id: MessageId) {

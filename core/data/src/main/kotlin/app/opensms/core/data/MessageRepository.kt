@@ -56,7 +56,7 @@ class MessageRepository
         ): Flow<List<Message>> =
             observe {
                 // Both are already sorted, so the last messages of the conversation are among the last of each kind.
-                (readSms(conversationId, limit) + readMms(conversationId, limit))
+                (readSms("${Sms.THREAD_ID} = $conversationId AND $NOT_DRAFT", limit) + readMms(conversationId, limit))
                     .sortedByDescending { it.date }
                     .take(limit)
             }
@@ -65,18 +65,32 @@ class MessageRepository
         suspend fun conversationWith(recipient: MessageAddress): Long =
             withContext(Dispatchers.IO) { Threads.getOrCreateThreadId(context, recipient.value) }
 
-        suspend fun markRead(conversationId: Long) =
+        /** @return the conversation of an SMS, or `null` if the message was deleted. */
+        suspend fun conversationOf(smsId: Long): Long? =
             withContext(Dispatchers.IO) {
-                val read =
-                    ContentValues().apply {
-                        put(Sms.READ, 1)
-                        put(Sms.SEEN, 1)
-                    }
-                val selection = "${Sms.THREAD_ID} = $conversationId AND (${Sms.READ} = 0 OR ${Sms.SEEN} = 0)"
-                // SMS and MMS use the same names for these columns.
-                resolver.update(Sms.CONTENT_URI, read, selection, null)
-                resolver.update(Mms.CONTENT_URI, read, selection, null)
+                query(Sms.CONTENT_URI, arrayOf(Sms.THREAD_ID), "${Sms._ID} = $smsId", null).use { cursor ->
+                    cursor.rows { long(Sms.THREAD_ID) }.firstOrNull()
+                }
             }
+
+        /**
+         * The incoming SMS that the user has not read, except those that they have already seen in a notification.
+         *
+         * @return the last ones, the most recent first.
+         */
+        suspend fun unseen(
+            conversationId: Long,
+            limit: Int,
+        ): List<Message> =
+            withContext(Dispatchers.IO) {
+                val pending = "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.READ} = 0 AND ${Sms.SEEN} = 0"
+                readSms("${Sms.THREAD_ID} = $conversationId AND $pending", limit)
+            }
+
+        suspend fun markRead(conversationId: Long) = mark(conversationId, Sms.READ, Sms.SEEN)
+
+        /** The messages are still unread, but they are not notified again. */
+        suspend fun markSeen(conversationId: Long) = mark(conversationId, Sms.SEEN)
 
         /** Deletes the message and its gateway record. If it was waiting to be sent, it is not sent. */
         suspend fun delete(id: MessageId) =
@@ -103,6 +117,17 @@ class MessageRepository
                 resolver.delete(ContentUris.withAppendedId(Threads.CONTENT_URI, id), null, null)
                 smsIds.chunked(MAX_SQL_VARIABLES).forEach { outgoing.delete(it) }
             }
+
+        private suspend fun mark(
+            conversationId: Long,
+            vararg columns: String,
+        ) = withContext(Dispatchers.IO) {
+            val values = ContentValues().apply { columns.forEach { put(it, 1) } }
+            val selection = "${Sms.THREAD_ID} = $conversationId AND (${columns.joinToString(" OR ") { "$it = 0" }})"
+            // SMS and MMS use the same names for these columns.
+            resolver.update(Sms.CONTENT_URI, values, selection, null)
+            resolver.update(Mms.CONTENT_URI, values, selection, null)
+        }
 
         private fun <T> observe(read: () -> T): Flow<T> =
             resolver.changes(MmsSms.CONTENT_URI).map { read() }.flowOn(Dispatchers.IO)
@@ -151,11 +176,11 @@ class MessageRepository
             }
 
         private fun readSms(
-            conversationId: Long,
+            selection: String,
             limit: Int,
         ): List<Message> {
-            val columns = arrayOf(Sms._ID, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.STATUS, Sms.ERROR_CODE)
-            val selection = "${Sms.THREAD_ID} = $conversationId AND ${Sms.TYPE} != ${Sms.MESSAGE_TYPE_DRAFT}"
+            val columns =
+                arrayOf(Sms._ID, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.STATUS, Sms.ERROR_CODE, Sms.SUBSCRIPTION_ID)
             return query(Sms.CONTENT_URI, columns, selection, "${Sms.DATE} DESC, ${Sms._ID} DESC").use { cursor ->
                 cursor
                     .rows {
@@ -167,6 +192,7 @@ class MessageRepository
                             date = long(Sms.DATE),
                             status = status?.first,
                             failure = status?.second,
+                            subscriptionId = int(Sms.SUBSCRIPTION_ID).takeIf { it >= 0 },
                         )
                     }.take(limit)
                     .toList()
@@ -225,6 +251,8 @@ class MessageRepository
         )
 
         private companion object {
+            const val NOT_DRAFT = "${Sms.TYPE} != ${Sms.MESSAGE_TYPE_DRAFT}"
+
             /** The list of conversations, without joining it with all the messages. */
             val CONVERSATIONS: Uri =
                 Threads.CONTENT_URI

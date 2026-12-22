@@ -14,6 +14,9 @@ data class Conversation(
     val date: Long,
     val unread: Boolean,
 ) {
+    /** Who receives the messages, or `null` if the user cannot write in this conversation. */
+    val recipient: MessageAddress? get() = recipients.singleOrNull()?.takeIf { it.isNumber }
+
     /** Without the text, so that an accidental log does not expose it. */
     override fun toString(): String = "Conversation(id=$id, recipients=$recipients)"
 }
