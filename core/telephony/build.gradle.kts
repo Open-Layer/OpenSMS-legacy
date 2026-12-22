@@ -21,6 +21,7 @@ android {
 dependencies {
     api(project(":core:model"))
     implementation(libs.hilt.android)
+    implementation(libs.kotlinx.coroutines.core)
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit)

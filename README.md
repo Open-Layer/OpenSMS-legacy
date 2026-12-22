@@ -30,6 +30,8 @@ You need JDK 17 and the Android SDK with platform 37.0.
 
 Debug builds use a simulated transport and never send real messages.
 
+Debug builds can also become the default messaging app, but they do not save incoming messages yet. Do not use them on your main phone.
+
 ## Documentation
 
 - [Architecture decisions](docs/adr/README.md)
