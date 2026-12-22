@@ -11,21 +11,23 @@ Report any inability to access these documents.
 
 ## Project Overview
 
-OpenSMS aims to transform Android devices into
-self-hosted SMS gateways accessible through a REST API.
+OpenSMS is an Android app that replaces the default
+messaging app and also works as an SMS and MMS gateway,
+through a REST API on the local network.
 
-## Proposed Scope
+## Approved Scope (v1)
 
-- Android SMS gateway.
-- REST API integration.
-- API authentication.
-- Message queue.
-- Message delivery status.
-- Message history.
+- Messaging app: SMS, MMS, groups, dual SIM, search
+  and number blocking.
+- Embedded REST API to send SMS and MMS.
+- Message queue and delivery status.
+- Message history through the API, disabled by default.
 - Webhook notifications.
 
-The proposed scope requires maintainer approval
-before implementation.
+Out of scope for v1: relay or cloud server, multiple
+phones, bulk or scheduled sending, backup and restore.
+
+See docs/adr/0001-product-scope-v1.md.
 
 ## Project-Specific Requirements
 
@@ -36,18 +38,39 @@ before implementation.
 - Consider retries and idempotency.
 - Respect Android permission and background
   execution restrictions.
-- Never send real SMS messages during automated tests.
+- Never send real SMS or MMS messages during automated
+  tests.
+- Only `:core:telephony` may call the Android SMS and
+  MMS APIs.
+- Never log message content, full phone numbers or
+  tokens.
+- Do not copy, translate or adapt code or resources from
+  GPL projects, including Traccar SMS Gateway and Fossify
+  Messages. See
+  docs/adr/0002-license-and-reference-policy.md.
+- The API uses HTTP without encryption by an explicit
+  maintainer decision. Keep the controls listed in
+  docs/adr/0006-api-authentication-and-transport.md.
 
 ## Architecture
 
-Pending approval.
+Kotlin, Jetpack Compose and Material 3, with `minSdk` 29
+and modules split by responsibility.
 
-Record decisions in docs/adr/.
+Read docs/adr/README.md before changing code. Record new
+decisions there.
 
 ## Current Status
 
-The Android technology stack, API architecture,
-connectivity model, persistence, licensing, and
-distribution strategy remain pending.
+The v1 decisions are approved and recorded. There is no
+application code yet.
+
+Still pending:
+
+- HTTP server library, until its technical test passes
+  (docs/adr/0015-http-server-library.md).
+- `applicationId`.
+- Devices and carriers for MMS validation.
+- Text of the privacy policy.
 
 Do not implement unapproved decisions.

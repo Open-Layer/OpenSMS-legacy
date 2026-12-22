@@ -40,4 +40,22 @@ Describe benefits, risks, migration implications and limitations.
 Link related ADRs when applicable.
 ```
 
-No architectural decisions have been recorded in this template.
+## Index
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](0001-product-scope-v1.md) | Product scope and v1 feature set | Accepted |
+| [0002](0002-license-and-reference-policy.md) | License and policy for GPL references | Accepted |
+| [0003](0003-android-technology-stack.md) | Android technology stack | Accepted |
+| [0004](0004-application-architecture.md) | Application architecture and module boundaries | Accepted |
+| [0005](0005-connectivity-model.md) | Connectivity model | Accepted |
+| [0006](0006-api-authentication-and-transport.md) | API authentication and transport security | Accepted |
+| [0007](0007-rest-api-contract-v1.md) | REST API contract (v1) | Accepted |
+| [0008](0008-outbound-queue-and-delivery-status.md) | Outbound queue, retries, idempotency and delivery status | Accepted |
+| [0009](0009-webhooks.md) | Webhooks for delivery status and incoming messages | Accepted |
+| [0010](0010-persistence-and-data-protection.md) | Persistence and data protection | Accepted |
+| [0011](0011-default-sms-role-and-mms.md) | Default messaging role and MMS implementation | Accepted |
+| [0012](0012-abuse-prevention-and-rate-limiting.md) | Abuse prevention and rate limiting | Accepted |
+| [0013](0013-distribution-and-signing.md) | Distribution, signing and release process | Accepted |
+| [0014](0014-testing-strategy-and-ci.md) | Testing strategy and CI | Accepted |
+| [0015](0015-http-server-library.md) | HTTP server library | Proposed |

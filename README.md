@@ -1,2 +1,29 @@
 # OpenSMS
-Open-source Android SMS gateway with REST API.
+
+Open-source messaging app for Android that also works as an SMS and MMS gateway for your local network.
+
+> **Status:** in development. The v1 decisions are approved, but there is no app to install yet.
+
+## What v1 will include
+
+- **Messaging app:** SMS, MMS and group conversations, dual SIM, search, number blocking and quick replies. It replaces the default messaging app.
+- **Optional gateway:** a REST API that runs on the phone, so your own systems can send messages, check their status and receive replies through webhooks. It is disabled by default.
+- **No servers in between:** no accounts, no telemetry and no relay server.
+
+## Know before you use it
+
+- The API uses HTTP with a token and does not encrypt traffic. Enable it only on a trusted network or through a VPN.
+- RCS chats are not available, because Android does not offer them to other apps.
+- Messages are sent through your mobile plan, with its prices and conditions. OpenSMS is not suitable for bulk sending.
+
+## Documentation
+
+- [Architecture decisions](docs/adr/README.md)
+- [Project documentation](docs/README.md)
+- [Contribution standards](https://github.com/Open-Layer/.github/blob/main/CONTRIBUTING.md)
+
+This project is not related to [daslearning-org/OpenSMS](https://github.com/daslearning-org/OpenSMS), which has the same name.
+
+## License
+
+[Apache-2.0](LICENSE)
