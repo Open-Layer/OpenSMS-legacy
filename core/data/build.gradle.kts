@@ -36,6 +36,7 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     testFixturesImplementation(libs.androidx.room.runtime)
+    testFixturesImplementation(libs.robolectric)
 
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.junit)

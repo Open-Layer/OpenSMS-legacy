@@ -1,0 +1,244 @@
+package app.opensms.core.data
+
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.net.Uri
+import android.provider.Telephony.Mms
+import android.provider.Telephony.MmsSms
+import android.provider.Telephony.Sms
+import android.provider.Telephony.Threads
+import app.opensms.core.model.Conversation
+import app.opensms.core.model.Message
+import app.opensms.core.model.MessageAddress
+import app.opensms.core.model.MessageId
+import app.opensms.core.model.MessageStatus
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+/**
+ * The messages that the user sees, read from the message store of Android.
+ *
+ * The flows emit again after each change in the store. They fail if the store cannot be read, for example because
+ * OpenSMS is not the default app anymore.
+ */
+class MessageRepository
+    @Inject
+    internal constructor(
+        @ApplicationContext context: Context,
+        private val outgoing: OutgoingDao,
+    ) {
+        private val resolver = context.contentResolver
+
+        /** All the conversations with messages, the most recent first. */
+        fun conversations(): Flow<List<Conversation>> =
+            observe { readConversations(selection = null).filter { it.messageCount > 0 }.map { it.conversation } }
+
+        /** The conversation, or `null` if it does not exist. */
+        fun conversation(id: Long): Flow<Conversation?> =
+            observe { readConversations(selection = "${Threads._ID} = $id").firstOrNull()?.conversation }
+
+        /**
+         * The last messages of a conversation, the most recent first.
+         *
+         * @param limit how many to read. If the result has fewer, there are no more.
+         */
+        fun messages(
+            conversationId: Long,
+            limit: Int,
+        ): Flow<List<Message>> =
+            observe {
+                // Both are already sorted, so the last messages of the conversation are among the last of each kind.
+                (readSms(conversationId, limit) + readMms(conversationId, limit))
+                    .sortedByDescending { it.date }
+                    .take(limit)
+            }
+
+        suspend fun markRead(conversationId: Long) =
+            withContext(Dispatchers.IO) {
+                val read =
+                    ContentValues().apply {
+                        put(Sms.READ, 1)
+                        put(Sms.SEEN, 1)
+                    }
+                val selection = "${Sms.THREAD_ID} = $conversationId AND (${Sms.READ} = 0 OR ${Sms.SEEN} = 0)"
+                // SMS and MMS use the same names for these columns.
+                resolver.update(Sms.CONTENT_URI, read, selection, null)
+                resolver.update(Mms.CONTENT_URI, read, selection, null)
+            }
+
+        /** Deletes the message and its gateway record. If it was waiting to be sent, it is not sent. */
+        suspend fun delete(id: MessageId) =
+            finishing {
+                when (id.type) {
+                    MessageId.Type.SMS -> {
+                        resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, id.value), null, null)
+                        outgoing.delete(listOf(id.value))
+                    }
+
+                    MessageId.Type.MMS -> {
+                        resolver.delete(ContentUris.withAppendedId(Mms.CONTENT_URI, id.value), null, null)
+                    }
+                }
+            }
+
+        /** Deletes all the messages of the conversation and their gateway records. */
+        suspend fun deleteConversation(id: Long) =
+            finishing {
+                val smsIds =
+                    query(Sms.CONTENT_URI, arrayOf(Sms._ID), "${Sms.THREAD_ID} = $id", null).use { cursor ->
+                        cursor.rows { long(Sms._ID) }.toList()
+                    }
+                resolver.delete(ContentUris.withAppendedId(Threads.CONTENT_URI, id), null, null)
+                smsIds.chunked(MAX_SQL_VARIABLES).forEach { outgoing.delete(it) }
+            }
+
+        private fun <T> observe(read: () -> T): Flow<T> =
+            resolver.changes(MmsSms.CONTENT_URI).map { read() }.flowOn(Dispatchers.IO)
+
+        /** Closing the screen must not leave a deletion halfway. */
+        private suspend fun finishing(block: suspend () -> Unit) =
+            withContext(NonCancellable + Dispatchers.IO) { block() }
+
+        private fun readConversations(selection: String?): List<StoredConversation> {
+            val addresses = readAddresses()
+            val columns =
+                arrayOf(
+                    Threads._ID,
+                    Threads.RECIPIENT_IDS,
+                    Threads.SNIPPET,
+                    Threads.SNIPPET_CHARSET,
+                    Threads.DATE,
+                    Threads.READ,
+                    Threads.MESSAGE_COUNT,
+                )
+            return query(CONVERSATIONS, columns, selection, "${Threads.DATE} DESC").use { cursor ->
+                cursor
+                    .rows {
+                        val recipients = string(Threads.RECIPIENT_IDS).orEmpty().split(" ")
+                        // SMS have no character set. For MMS, this is the subject.
+                        val isText = int(Threads.SNIPPET_CHARSET) == 0
+                        val conversation =
+                            Conversation(
+                                id = long(Threads._ID),
+                                recipients = recipients.mapNotNull { addresses[it.toLongOrNull()] },
+                                snippet = string(Threads.SNIPPET).takeIf { isText && !it.isNullOrBlank() },
+                                date = long(Threads.DATE),
+                                unread = int(Threads.READ) == 0,
+                            )
+                        StoredConversation(conversation, messageCount = int(Threads.MESSAGE_COUNT))
+                    }.toList()
+            }
+        }
+
+        private fun readAddresses(): Map<Long, MessageAddress> =
+            query(ADDRESSES, null, null, null).use { cursor ->
+                cursor
+                    .rows { long(Threads._ID) to string("address") }
+                    .filterNot { (_, value) -> value.isNullOrBlank() }
+                    .associate { (id, value) -> id to MessageAddress(value.orEmpty()) }
+            }
+
+        private fun readSms(
+            conversationId: Long,
+            limit: Int,
+        ): List<Message> {
+            val columns = arrayOf(Sms._ID, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.STATUS, Sms.ERROR_CODE)
+            val selection = "${Sms.THREAD_ID} = $conversationId AND ${Sms.TYPE} != ${Sms.MESSAGE_TYPE_DRAFT}"
+            return query(Sms.CONTENT_URI, columns, selection, "${Sms.DATE} DESC, ${Sms._ID} DESC").use { cursor ->
+                cursor
+                    .rows {
+                        val stored = StoredStatus(int(Sms.TYPE), int(Sms.STATUS), int(Sms.ERROR_CODE))
+                        val status = if (stored.type == Sms.MESSAGE_TYPE_INBOX) null else stored.toStatus()
+                        Message(
+                            id = MessageId(MessageId.Type.SMS, long(Sms._ID)),
+                            text = string(Sms.BODY).orEmpty(),
+                            date = long(Sms.DATE),
+                            status = status?.first,
+                            failure = status?.second,
+                        )
+                    }.take(limit)
+                    .toList()
+            }
+        }
+
+        private fun readMms(
+            conversationId: Long,
+            limit: Int,
+        ): List<Message> {
+            val columns = arrayOf(Mms._ID, Mms.DATE, Mms.MESSAGE_BOX)
+            // The store also has the delivery and read reports, which are not messages.
+            val selection =
+                "${Mms.THREAD_ID} = $conversationId AND ${Mms.MESSAGE_BOX} != ${Mms.MESSAGE_BOX_DRAFTS} " +
+                    "AND ${Mms.MESSAGE_TYPE} IN ($MMS_SENT, $MMS_NOTIFICATION, $MMS_RECEIVED)"
+            return query(Mms.CONTENT_URI, columns, selection, "${Mms.DATE} DESC, ${Mms._ID} DESC").use { cursor ->
+                cursor
+                    .rows {
+                        Message(
+                            id = MessageId(MessageId.Type.MMS, long(Mms._ID)),
+                            text = null,
+                            // Unlike SMS, in seconds.
+                            date = long(Mms.DATE) * MILLIS,
+                            status =
+                                when (int(Mms.MESSAGE_BOX)) {
+                                    Mms.MESSAGE_BOX_INBOX -> null
+                                    Mms.MESSAGE_BOX_OUTBOX -> MessageStatus.SENDING
+                                    Mms.MESSAGE_BOX_FAILED -> MessageStatus.FAILED
+                                    else -> MessageStatus.SENT
+                                },
+                        )
+                    }.take(limit)
+                    .toList()
+            }
+        }
+
+        private fun query(
+            uri: Uri,
+            columns: Array<String>?,
+            selection: String?,
+            order: String?,
+        ): Cursor = checkNotNull(resolver.query(uri, columns, selection, null, order)) { "The message store failed" }
+
+        private fun <T> Cursor.rows(read: Cursor.() -> T): Sequence<T> =
+            generateSequence { if (moveToNext()) this else null }.map { it.read() }
+
+        private fun Cursor.long(column: String): Long = getLong(getColumnIndexOrThrow(column))
+
+        private fun Cursor.int(column: String): Int = getInt(getColumnIndexOrThrow(column))
+
+        private fun Cursor.string(column: String): String? = getString(getColumnIndexOrThrow(column))
+
+        private class StoredConversation(
+            val conversation: Conversation,
+            val messageCount: Int,
+        )
+
+        private companion object {
+            /** The list of conversations, without joining it with all the messages. */
+            val CONVERSATIONS: Uri =
+                Threads.CONTENT_URI
+                    .buildUpon()
+                    .appendQueryParameter("simple", "true")
+                    .build()
+
+            /** The addresses that the conversations refer to. */
+            val ADDRESSES: Uri = Uri.withAppendedPath(MmsSms.CONTENT_URI, "canonical-addresses")
+
+            /** Values of the MMS standard for `X-Mms-Message-Type`. */
+            const val MMS_SENT = 128
+            const val MMS_NOTIFICATION = 130
+            const val MMS_RECEIVED = 132
+
+            const val MILLIS = 1_000L
+
+            /** SQLite accepts 999 in Android 10. */
+            const val MAX_SQL_VARIABLES = 500
+        }
+    }

@@ -11,13 +11,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class SmsStoreTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val provider = Robolectric.buildContentProvider(FakeSmsProvider::class.java).create("sms").get()
+    private val provider = FakeMessageStore.register()
     private val store = SmsStore(context)
 
     @Test
