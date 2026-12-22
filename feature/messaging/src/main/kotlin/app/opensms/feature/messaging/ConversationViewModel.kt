@@ -43,12 +43,6 @@ internal data class ConversationState(
     val unknownNumber: MessageAddress? get() = recipient.takeIf { number == null }
 }
 
-/** @property selected the SIM that sends the next message, or `null` if there is none. */
-internal data class SimChoice(
-    val sims: List<SimCard> = emptyList(),
-    val selected: SimCard? = null,
-)
-
 @HiltViewModel(assistedFactory = ConversationViewModel.Factory::class)
 internal class ConversationViewModel
     @AssistedInject
@@ -72,8 +66,8 @@ internal class ConversationViewModel
                 .flatMapLatest { limit -> flow { emitAll(read(limit + countNewer())) }.asLoadState() }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_READY), LoadState.Loading)
 
-        private val _sim = MutableStateFlow(SimChoice())
-        val sim: StateFlow<SimChoice> = _sim
+        private val selection = SimSelection(sender)
+        val sim: StateFlow<SimChoice> = selection.choice
 
         val simulated: Boolean = sender.simulated
 
@@ -113,15 +107,7 @@ internal class ConversationViewModel
         private suspend fun countNewer(): Int =
             newer ?: (foundSmsId?.let { repository.countAfter(conversationId, it) } ?: 0).also { newer = it }
 
-        /** The SIMs can change while the app is not visible. Keeps the choice of the user if it is still possible. */
-        private fun checkSims() {
-            val sims = sender.sims()
-            _sim.update { choice ->
-                SimChoice(sims, sims.find { it.slot == choice.selected?.slot } ?: sender.defaultSim())
-            }
-        }
-
-        fun selectSim(sim: SimCard) = _sim.update { it.copy(selected = sim) }
+        fun selectSim(sim: SimCard) = selection.select(sim)
 
         fun countParts(text: String): Int = sender.countParts(text)
 
@@ -143,7 +129,7 @@ internal class ConversationViewModel
         /** While the user is looking at the conversation, its messages are not notified. */
         fun onVisible(visible: Boolean) {
             notifications.setVisible(conversationId, visible)
-            if (visible) checkSims()
+            if (visible) selection.check()
         }
 
         fun delete(id: MessageId) {

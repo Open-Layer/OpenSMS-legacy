@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -215,8 +217,16 @@ private fun ConversationList(
     onDelete: (Long) -> Unit,
 ) {
     val direction = LocalLayoutDirection.current
+    val list = rememberLazyListState()
+    // By default, the list keeps its first conversation in place, so a new message above it would not be seen.
+    Snapshot.withoutReadObservation {
+        if (list.firstVisibleItemIndex == 0 && !list.isScrollInProgress) {
+            list.requestScrollToItem(0, list.firstVisibleItemScrollOffset)
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = list,
         contentPadding =
             PaddingValues(
                 start = padding.calculateStartPadding(direction),

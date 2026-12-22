@@ -38,7 +38,7 @@ class MessageRequestTest {
 
     @Test
     fun `only numbers can receive a message`() {
-        assertEquals("+15555550100", " +15555550100 ".toRecipient()?.value)
+        assertEquals("+15555550100", " +15555550100 ".toRecipient()?.number?.value)
         listOf("", " ", "Ana", "ana@example.com").forEach { assertNull(it, it.toRecipient()) }
     }
 

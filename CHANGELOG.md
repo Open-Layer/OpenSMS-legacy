@@ -22,6 +22,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Search of messages by text, and of conversations by name or number. It opens the message in its conversation.
 - Settings screen, avatars, and the number of the SIM of each message on the phones that can have more than one.
 - Calling a number and adding it to the contacts from its conversation.
+- Writing an SMS to up to 10 people at once. Each one receives a separate message, and the screen shows the total.
 
 ### Changed
 

@@ -3,6 +3,7 @@ package app.opensms.core.data
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.Cursor
 import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
@@ -82,22 +83,32 @@ class ContactNames
                                 .buildUpon()
                                 .appendQueryParameter(ContactsContract.REMOVE_DUPLICATE_ENTRIES, "true")
                                 .build(),
-                            arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER),
+                            NUMBER,
                             null,
                             null,
                             null,
-                        )?.use { cursor ->
-                            generateSequence { if (cursor.moveToNext()) cursor else null }
-                                .map { it.getString(0).orEmpty() to it.getString(1).orEmpty() }
-                                .filter { (_, number) -> number.isNotBlank() }
-                                .map { (name, number) -> ContactNumber(name, MessageAddress(number)) }
-                                .filter { it.number.isNumber }
-                                .distinct()
-                                .take(MAX_RESULTS)
-                                .toList()
-                        }
+                        )?.use { cursor -> cursor.numbers().take(MAX_RESULTS).toList() }
                 }.orEmpty()
             }
+
+        /**
+         * Reads the number that the user chose in the contacts app. Android allows it without the permission.
+         *
+         * @return `null` if it is not a valid number.
+         */
+        suspend fun read(chosen: Uri): ContactNumber? =
+            withContext(Dispatchers.IO) {
+                guarded {
+                    context.contentResolver.query(chosen, NUMBER, null, null, null)?.use { it.numbers().firstOrNull() }
+                }
+            }
+
+        private fun Cursor.numbers(): Sequence<ContactNumber> =
+            rows { getString(0).orEmpty() to getString(1).orEmpty() }
+                .filter { (_, number) -> number.isNotBlank() }
+                .map { (name, number) -> ContactNumber(name.ifBlank { number }, MessageAddress(number)) }
+                .filter { it.number.isNumber }
+                .distinct()
 
         private fun find(address: MessageAddress): String? {
             // Android would convert the letters of a sender such as a company into digits.
@@ -125,5 +136,6 @@ class ContactNames
 
         private companion object {
             const val MAX_RESULTS = 50
+            val NUMBER = arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER)
         }
     }

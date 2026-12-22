@@ -39,25 +39,31 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.opensms.core.model.SimCard
 
-/** @param enabled `false` while the previous message is being accepted. */
+/**
+ * @param sim `null` if it is chosen in another place of the screen.
+ * @param enabled `false` while the previous message is being accepted, or if there is nobody to send it to.
+ * @param recipients how many people receive a separate message.
+ */
 @Composable
 internal fun MessageInput(
     draft: TextFieldState,
-    sim: SimChoice,
+    sim: SimChoice?,
     simulated: Boolean,
     enabled: Boolean,
     countParts: (String) -> Int,
     onSelectSim: (SimCard) -> Unit,
     onSend: () -> Unit,
+    recipients: Int = 1,
 ) {
     val parts by remember { derivedStateOf { countParts(draft.text.toString()) } }
     val empty by remember { derivedStateOf { draft.text.isBlank() } }
     InputBar {
         if (simulated) Hint(stringResource(R.string.send_simulated))
-        if (sim.sims.size > 1 || parts > 1) {
+        val choose = sim != null && sim.sims.size > 1
+        if (choose || parts > 1 || recipients > 1) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { if (sim.sims.size > 1) SimSelector(sim, onSelectSim) }
-                if (parts > 1) Hint(pluralStringResource(R.plurals.send_parts, parts, parts))
+                Box(Modifier.weight(1f)) { if (choose) SimSelector(sim, onSelectSim) }
+                Cost(parts, recipients)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -76,15 +82,30 @@ internal fun MessageInput(
     }
 }
 
+/** The carrier charges each SMS, so the user must know how many they are. */
 @Composable
-private fun SimSelector(
+private fun Cost(
+    parts: Int,
+    recipients: Int,
+) {
+    if (recipients > 1) {
+        val total = parts.coerceAtLeast(1) * recipients
+        Hint(stringResource(R.string.send_separately, total), Modifier.fillMaxWidth())
+    } else if (parts > 1) {
+        Hint(pluralStringResource(R.plurals.send_parts, parts, parts))
+    }
+}
+
+@Composable
+internal fun SimSelector(
     choice: SimChoice,
     onSelect: (SimCard) -> Unit,
+    label: @Composable (SimCard) -> Unit = { Text(stringResource(R.string.send_with, it.label())) },
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-            Text(choice.selected?.let { stringResource(R.string.send_with, it.label()) }.orEmpty())
+            choice.selected?.let { label(it) }
             Icon(painterResource(R.drawable.ic_expand), contentDescription = null)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
