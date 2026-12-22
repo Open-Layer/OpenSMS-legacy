@@ -5,6 +5,7 @@ import android.app.role.RoleManager
 import app.opensms.core.data.InMemoryRepositories
 import app.opensms.core.model.FailureReason
 import app.opensms.core.model.OutgoingMessage
+import app.opensms.core.telephony.EmergencyNumbers
 import app.opensms.core.telephony.Handover
 import app.opensms.core.telephony.SimCards
 import app.opensms.core.telephony.SmsRole
@@ -22,6 +23,7 @@ class FakeMessaging(
     val transport = RecordingTransport()
     val sent: List<OutgoingMessage> get() = transport.sent
     val queue = newQueue()
+    val limits = SendLimitSettings(application)
     val access = MessagingAccess(SmsRole(application))
     val sender =
         MessageSender(queue, repositories.outgoing, repositories.messages, SimCards(application), transport)
@@ -35,7 +37,16 @@ class FakeMessaging(
     /** As after a restart of the app. */
     fun newQueue() = SendQueue(repositories.outgoing, transport, SmsRole(application), QueueAlarm(application), clock)
 
-    fun newApi() = ApiMessages(newQueue(), repositories.outgoing, repositories.accepted, sender, clock)
+    fun newApi() = ApiMessages(newQueue(), repositories.outgoing, repositories.accepted, sender, newRules(), clock)
+
+    private fun newRules() =
+        SendRules(
+            limits,
+            Destinations(EmergencyNumbers(application)),
+            repositories.accepted,
+            repositories.outgoing,
+            clock,
+        )
 
     /** @param reason `null` to accept the messages again. */
     fun rejectWith(reason: FailureReason?) {

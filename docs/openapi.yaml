@@ -52,6 +52,10 @@ paths:
         the message to know it.
 
         A long text is sent in several parts, and the carrier charges each one.
+
+        The phone limits how much it sends: by default, 25 SMS in 30 minutes and 200 in 24 hours for each SIM, and 5
+        in 10 minutes for each recipient. The parts count separately, and the messages that the user writes on the
+        phone count for its SIM. Only the user can change the limits, on the phone.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -121,7 +125,8 @@ paths:
         "422":
           description: |
             The phone did not accept the message: `unknown_field`, `invalid_recipient`, `invalid_text`, `invalid_sim`,
-            `sim_not_available` or `idempotency_key_reused`.
+            `sim_not_available`, `emergency_number`, `destination_not_allowed`, `text_too_long` or
+            `idempotency_key_reused`.
           content:
             application/problem+json:
               schema:
@@ -212,6 +217,7 @@ components:
     TooManyRequests:
       description: |
         `too_many_failed_attempts`: 10 wrong tokens block the address of the client for 15 minutes.
+        `sending_limit_reached`, only when sending: wait until the message fits in the limits of the phone.
       headers:
         Retry-After:
           description: Seconds to wait.
@@ -237,8 +243,10 @@ components:
       properties:
         to:
           type: string
-          description: The number of one person, in the E.164 format.
-          pattern: "^\\+[1-9][0-9]{6,14}$"
+          description: |
+            The number of one person, in the E.164 format. The user can also allow short codes, which have no `+`.
+            Emergency numbers are never accepted.
+          pattern: "^(\\+[1-9][0-9]{6,14}|[0-9]{3,6})$"
         text:
           type: string
           minLength: 1
@@ -336,6 +344,8 @@ components:
           type: string
           enum:
             - address_not_allowed
+            - destination_not_allowed
+            - emergency_number
             - host_not_allowed
             - idempotency_key_reused
             - internal_error
@@ -350,7 +360,9 @@ components:
             - not_found
             - phone_not_ready
             - request_too_large
+            - sending_limit_reached
             - sim_not_available
+            - text_too_long
             - too_many_failed_attempts
             - unauthorized
             - unknown_field

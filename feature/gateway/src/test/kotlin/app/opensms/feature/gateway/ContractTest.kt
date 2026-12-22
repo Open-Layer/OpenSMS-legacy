@@ -63,6 +63,7 @@ class ContractTest {
     fun `the server does what the document says`() {
         checkMessages()
         checkErrors()
+        checkLimits()
         OPERATIONS.forEach { checkAccess(it) }
 
         assertEquals("Answers of the document that the server never gave", emptySet<String>(), contract.answers - seen)
@@ -111,7 +112,6 @@ class ContractTest {
         listOf(
             "\"5555550101\"",
             "\"+0555550101\"",
-            "\"911\"",
             "\"+1 555 555 0101\"",
             "15555550101",
             "[]",
@@ -124,6 +124,9 @@ class ContractTest {
         }
         assertProblem(422, "invalid_sim", send("""{"to":"+15555550101","text":"Hello","sim":"1"}"""))
         assertProblem(422, "sim_not_available", send("""{"to":"+15555550101","text":"Hello","sim":3}"""))
+        assertProblem(422, "emergency_number", send("""{"to":"911","text":"Hello"}"""))
+        assertProblem(422, "destination_not_allowed", send("""{"to":"24273","text":"Hello"}"""))
+        assertProblem(422, "text_too_long", send("""{"to":"+15555550101","text":"${"a".repeat(1_000)}"}"""))
         assertProblem(422, "idempotency_key_reused", send(message, key = "a"))
         assertProblem(404, "message_not_found", call("GET /v1/messages/{id}", id = "other"))
         assertEquals(sent, messaging.sent.size)
@@ -140,6 +143,16 @@ class ContractTest {
         assertProblem(503, "phone_not_ready", send(message))
         messaging.holdRole()
         assertEquals(sent + 1, messaging.sent.size)
+    }
+
+    private fun checkLimits() {
+        val message = """{"to":"+15555550109","text":"Hello"}"""
+        repeat(5) { assertEquals(202, send(message).status) }
+
+        val limited = send(message)
+
+        assertProblem(429, "sending_limit_reached", limited)
+        assertEquals("601", limited.headers["retry-after"])
     }
 
     private fun checkAccess(operation: String) {

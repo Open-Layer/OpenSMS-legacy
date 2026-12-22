@@ -14,7 +14,7 @@
     <string name="gateway_port_in_use">Another app is using port %1$d. Choose another port.</string>
     <string name="gateway_failed">The API could not start. Turn it off and on again.</string>
     <string name="gateway_port">Port</string>
-    <string name="gateway_port_range">From %1$d to %2$d</string>
+    <string name="gateway_range">From %1$d to %2$d</string>
     <string name="gateway_save">Save</string>
     <string name="gateway_cancel">Cancel</string>
     <string name="gateway_back">Back</string>
@@ -44,4 +44,22 @@
     <string name="gateway_token_replace_detail">The current token will stop working now. You will have to change it in all your systems.</string>
     <string name="gateway_token_create">Create a new one</string>
     <string name="gateway_done">Done</string>
+    <string name="gateway_sending">Sending</string>
+    <string name="gateway_activity">Activity</string>
+    <string name="gateway_activity_detail">Which systems sent messages, and when</string>
+    <string name="gateway_activity_explanation">Address of each system that sent a message. It is kept for 30 days, without the text.</string>
+    <string name="gateway_activity_empty">No system has sent messages through the API yet.</string>
+    <string name="gateway_sim">SIM %1$d</string>
+    <string name="gateway_limits">Sending limits</string>
+    <string name="gateway_limits_detail">So that nobody can spend your balance if they get the token</string>
+    <string name="gateway_limits_explanation">They apply only to the API. Your own messages are never blocked, but they count for the limits of each SIM. A long text uses several SMS.\n\nAndroid also has its own limit, of about 30 SMS in 30 minutes, and asks you before sending more.</string>
+    <string name="gateway_limit_sim">Each SIM, in 30 minutes</string>
+    <string name="gateway_limit_day">Each SIM, in 24 hours</string>
+    <string name="gateway_limit_recipient">Each person, in 10 minutes</string>
+    <string name="gateway_special">Allow short and premium numbers</string>
+    <string name="gateway_special_detail">They can cost much more than a normal SMS. Emergency numbers are always blocked.</string>
+    <plurals name="gateway_sms">
+        <item quantity="one">%d SMS</item>
+        <item quantity="other">%d SMS</item>
+    </plurals>
 </resources>

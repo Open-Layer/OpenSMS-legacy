@@ -3,6 +3,7 @@ package app.opensms.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -10,9 +11,11 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.opensms.BuildConfig
+import app.opensms.feature.gateway.ActivityScreen
 import app.opensms.feature.gateway.GatewayScreen
 import app.opensms.feature.gateway.GatewaySetting
 import app.opensms.feature.gateway.ResumeGateway
+import app.opensms.feature.gateway.SendLimitsScreen
 import app.opensms.feature.messaging.ConversationScreen
 import app.opensms.feature.messaging.ConversationsScreen
 import app.opensms.feature.messaging.NewMessageScreen
@@ -77,9 +80,21 @@ internal fun OpenSmsNavigation(
                         GatewaySetting(onClick = { backStack.open(Gateway) })
                     }
                 }
-                entry<Gateway> { GatewayScreen(onBack = backStack::close) }
+                gateway(backStack)
             },
     )
+}
+
+private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) {
+    entry<Gateway> {
+        GatewayScreen(
+            onActivity = { backStack.open(GatewayActivity) },
+            onLimits = { backStack.open(GatewayLimits) },
+            onBack = backStack::close,
+        )
+    }
+    entry<GatewayActivity> { ActivityScreen(onBack = backStack::close) }
+    entry<GatewayLimits> { SendLimitsScreen(onBack = backStack::close) }
 }
 
 /** Goes back to the conversation if it is already open, so that what the user was writing in it is still there. */

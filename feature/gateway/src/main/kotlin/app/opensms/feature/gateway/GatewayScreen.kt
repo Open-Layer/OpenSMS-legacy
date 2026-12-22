@@ -12,14 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -50,6 +44,8 @@ fun ResumeGateway() {
 /** The state and the settings of the API. */
 @Composable
 fun GatewayScreen(
+    onActivity: () -> Unit,
+    onLimits: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -65,6 +61,8 @@ fun GatewayScreen(
         tokenCreatedAt = tokenCreatedAt,
         onTurn = { on -> if (on) dialog = GatewayDialog.TURN_ON else viewModel.turnOff() },
         onOpen = { dialog = it },
+        onActivity = onActivity,
+        onLimits = onLimits,
         onVpn = viewModel::setVpn,
         onStartOnBoot = viewModel::setStartOnBoot,
         onBack = onBack,
@@ -92,7 +90,13 @@ fun GatewayScreen(
         }
 
         GatewayDialog.PORT -> {
-            PortDialog(options.port, viewModel::setPort, onDismiss = { dialog = null })
+            NumberDialog(
+                title = stringResource(R.string.gateway_port),
+                value = options.port,
+                range = GatewayOptions.PORTS,
+                onChange = viewModel::setPort,
+                onDismiss = { dialog = null },
+            )
         }
 
         null -> {
@@ -117,7 +121,6 @@ fun GatewaySetting(onClick: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GatewayLayout(
     status: GatewayStatus,
@@ -125,24 +128,14 @@ private fun GatewayLayout(
     tokenCreatedAt: Instant?,
     onTurn: (Boolean) -> Unit,
     onOpen: (GatewayDialog) -> Unit,
+    onActivity: () -> Unit,
+    onLimits: () -> Unit,
     onVpn: (Boolean) -> Unit,
     onStartOnBoot: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.gateway_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_gateway_back), stringResource(R.string.gateway_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    Page(stringResource(R.string.gateway_title), onBack, modifier) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
             SwitchOption(
                 title = stringResource(R.string.gateway_enable),
@@ -152,6 +145,17 @@ private fun GatewayLayout(
             )
             if (options.enabled) Status(status)
             tokenCreatedAt?.let { Token(it, onClick = { onOpen(GatewayDialog.REPLACE_TOKEN) }) }
+            Section(stringResource(R.string.gateway_sending))
+            Option(
+                title = stringResource(R.string.gateway_activity),
+                detail = stringResource(R.string.gateway_activity_detail),
+                onClick = onActivity,
+            )
+            Option(
+                title = stringResource(R.string.gateway_limits),
+                detail = stringResource(R.string.gateway_limits_detail),
+                onClick = onLimits,
+            )
             Section(stringResource(R.string.gateway_connection))
             Option(
                 title = stringResource(R.string.gateway_port),
@@ -259,6 +263,8 @@ private fun GatewayScreenPreview() {
             tokenCreatedAt = Instant.EPOCH,
             onTurn = {},
             onOpen = {},
+            onActivity = {},
+            onLimits = {},
             onVpn = {},
             onStartOnBoot = {},
             onBack = {},

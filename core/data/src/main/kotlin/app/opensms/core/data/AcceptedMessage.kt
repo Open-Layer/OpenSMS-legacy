@@ -5,6 +5,7 @@ import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 /**
@@ -37,6 +38,20 @@ internal interface AcceptedDao {
     @Query("SELECT * FROM accepted_message WHERE keyHash = :keyHash")
     suspend fun withKey(keyHash: String): AcceptedMessage?
 
+    /** In the order in which they were accepted. */
+    @Query("SELECT * FROM accepted_message WHERE simSlot IS :simSlot AND acceptedAt > :time ORDER BY acceptedAt")
+    suspend fun ofSim(
+        simSlot: Int?,
+        time: Long,
+    ): List<AcceptedMessage>
+
+    /** In the order in which they were accepted. */
+    @Query("SELECT * FROM accepted_message WHERE client IS NOT NULL AND acceptedAt > :time ORDER BY acceptedAt")
+    suspend fun ofApi(time: Long): List<AcceptedMessage>
+
+    @Query("SELECT * FROM accepted_message WHERE client IS NOT NULL ORDER BY acceptedAt DESC")
+    fun activity(): Flow<List<AcceptedMessage>>
+
     @Query("UPDATE accepted_message SET keyHash = NULL, contentHash = NULL WHERE acceptedAt <= :time")
     suspend fun forgetKeys(time: Long)
 
@@ -53,6 +68,18 @@ class AcceptedMessages
         suspend fun find(id: String): AcceptedMessage? = dao.find(id)
 
         suspend fun withKey(keyHash: String): AcceptedMessage? = dao.withKey(keyHash)
+
+        /** The messages of the API, from the newest to the oldest. */
+        val activity: Flow<List<AcceptedMessage>> get() = dao.activity()
+
+        /** The messages of a SIM after [time], also the ones that the user wrote. */
+        suspend fun ofSim(
+            simSlot: Int?,
+            time: Long,
+        ): List<AcceptedMessage> = dao.ofSim(simSlot, time)
+
+        /** The messages of the API after [time]. */
+        suspend fun ofApi(time: Long): List<AcceptedMessage> = dao.ofApi(time)
 
         /** Deletes what is too old. See docs/adr/0010-persistence-and-data-protection.md. */
         suspend fun forgetOld(now: Long) {
