@@ -9,9 +9,12 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.opensms.BuildConfig
 import app.opensms.feature.messaging.ConversationScreen
 import app.opensms.feature.messaging.ConversationsScreen
 import app.opensms.feature.messaging.NewMessageScreen
+import app.opensms.feature.messaging.SearchScreen
+import app.opensms.feature.messaging.SettingsScreen
 
 /** @param request the screen that a notification or another app wants to open. */
 @Composable
@@ -44,6 +47,8 @@ internal fun OpenSmsNavigation(
                     ConversationsScreen(
                         onOpen = { backStack.open(Conversation(it)) },
                         onWrite = { backStack.open(NewMessage()) },
+                        onSearch = { backStack.open(Search) },
+                        onSettings = { backStack.open(Settings) },
                     )
                 }
                 entry<NewMessage> { destination ->
@@ -54,7 +59,14 @@ internal fun OpenSmsNavigation(
                         onBack = backStack::close,
                     )
                 }
-                entry<Conversation> { ConversationScreen(it.id, it.text, onBack = backStack::close) }
+                entry<Conversation> { ConversationScreen(it.id, it.text, it.foundSmsId, onBack = backStack::close) }
+                entry<Search> {
+                    SearchScreen(
+                        onOpen = { id, smsId -> backStack.open(Conversation(id, foundSmsId = smsId)) },
+                        onBack = backStack::close,
+                    )
+                }
+                entry<Settings> { SettingsScreen(BuildConfig.VERSION_NAME, onBack = backStack::close) }
             },
     )
 }

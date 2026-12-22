@@ -4,8 +4,10 @@ import android.Manifest.permission.READ_PHONE_STATE
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.os.Build
 import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import app.opensms.core.model.SimCard
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -16,6 +18,18 @@ class SimCards
     constructor(
         @param:ApplicationContext private val context: Context,
     ) {
+        /** Whether the phone can have more than one SIM, even if it has only one now. */
+        val multiple: Boolean
+            get() {
+                val phone = context.getSystemService(TelephonyManager::class.java) ?: return false
+                return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    phone.supportedModemCount > 1
+                } else {
+                    @Suppress("DEPRECATION")
+                    phone.phoneCount > 1
+                }
+            }
+
         /** The SIMs that are ready, in the order of their slots. */
         fun active(): List<SimCard> =
             subscriptions()

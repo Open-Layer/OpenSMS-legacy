@@ -101,13 +101,6 @@ private fun SimSelector(
     }
 }
 
-/** For example, "SIM 1 · Carrier". The number is the one that the phone has next to the slot. */
-@Composable
-private fun SimCard.label(): String {
-    val number = stringResource(R.string.sim_number, slot + 1)
-    return if (name.isBlank() || name == number) number else "$number · $name"
-}
-
 /** Explains why the user cannot write in a conversation. */
 @Composable
 internal fun NoInput(

@@ -3,7 +3,6 @@ package app.opensms.core.data
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
-import android.database.Cursor
 import android.net.Uri
 import android.provider.Telephony.Mms
 import android.provider.Telephony.MmsSms
@@ -29,6 +28,7 @@ import javax.inject.Inject
  * The flows emit again after each change in the store. They fail if the store cannot be read, for example because
  * OpenSMS is not the default app anymore.
  */
+@Suppress("TooManyFunctions") // All of them are about the same messages.
 class MessageRepository
     @Inject
     internal constructor(
@@ -61,6 +61,23 @@ class MessageRepository
                     .take(limit)
             }
 
+        /** @return how many messages of the conversation are after that one, or `null` if it was deleted. */
+        suspend fun countAfter(
+            conversationId: Long,
+            smsId: Long,
+        ): Int? =
+            withContext(Dispatchers.IO) {
+                val date =
+                    resolver
+                        .read(Sms.CONTENT_URI, arrayOf(Sms.DATE), "${Sms._ID} = $smsId", null)
+                        .use { cursor -> cursor.rows { long(Sms.DATE) }.firstOrNull() } ?: return@withContext null
+                val later = "${Sms.DATE} > $date OR (${Sms.DATE} = $date AND ${Sms._ID} > $smsId)"
+                val sms = "${Sms.THREAD_ID} = $conversationId AND ($later)"
+                val mms = "${Mms.THREAD_ID} = $conversationId AND ${Mms.DATE} >= ${date / MILLIS}"
+                resolver.read(Sms.CONTENT_URI, arrayOf(Sms._ID), sms, null).use { it.count } +
+                    resolver.read(Mms.CONTENT_URI, arrayOf(Mms._ID), mms, null).use { it.count }
+            }
+
         /** @return the conversation with that number, which is created if it does not exist. */
         suspend fun conversationWith(recipient: MessageAddress): Long =
             withContext(Dispatchers.IO) { Threads.getOrCreateThreadId(context, recipient.value) }
@@ -68,7 +85,7 @@ class MessageRepository
         /** @return the conversation of an SMS, or `null` if the message was deleted. */
         suspend fun conversationOf(smsId: Long): Long? =
             withContext(Dispatchers.IO) {
-                query(Sms.CONTENT_URI, arrayOf(Sms.THREAD_ID), "${Sms._ID} = $smsId", null).use { cursor ->
+                resolver.read(Sms.CONTENT_URI, arrayOf(Sms.THREAD_ID), "${Sms._ID} = $smsId", null).use { cursor ->
                     cursor.rows { long(Sms.THREAD_ID) }.firstOrNull()
                 }
             }
@@ -111,7 +128,7 @@ class MessageRepository
         suspend fun deleteConversation(id: Long) =
             finishing {
                 val smsIds =
-                    query(Sms.CONTENT_URI, arrayOf(Sms._ID), "${Sms.THREAD_ID} = $id", null).use { cursor ->
+                    resolver.read(Sms.CONTENT_URI, arrayOf(Sms._ID), "${Sms.THREAD_ID} = $id", null).use { cursor ->
                         cursor.rows { long(Sms._ID) }.toList()
                     }
                 resolver.delete(ContentUris.withAppendedId(Threads.CONTENT_URI, id), null, null)
@@ -148,7 +165,7 @@ class MessageRepository
                     Threads.READ,
                     Threads.MESSAGE_COUNT,
                 )
-            return query(CONVERSATIONS, columns, selection, "${Threads.DATE} DESC").use { cursor ->
+            return resolver.read(CONVERSATIONS, columns, selection, "${Threads.DATE} DESC").use { cursor ->
                 cursor
                     .rows {
                         val recipients = string(Threads.RECIPIENT_IDS).orEmpty().split(" ")
@@ -168,7 +185,7 @@ class MessageRepository
         }
 
         private fun readAddresses(): Map<Long, MessageAddress> =
-            query(ADDRESSES, null, null, null).use { cursor ->
+            resolver.read(ADDRESSES, null, null, null).use { cursor ->
                 cursor
                     .rows { long(Threads._ID) to string("address") }
                     .filterNot { (_, value) -> value.isNullOrBlank() }
@@ -181,7 +198,8 @@ class MessageRepository
         ): List<Message> {
             val columns =
                 arrayOf(Sms._ID, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.STATUS, Sms.ERROR_CODE, Sms.SUBSCRIPTION_ID)
-            return query(Sms.CONTENT_URI, columns, selection, "${Sms.DATE} DESC, ${Sms._ID} DESC").use { cursor ->
+            val order = "${Sms.DATE} DESC, ${Sms._ID} DESC"
+            return resolver.read(Sms.CONTENT_URI, columns, selection, order).use { cursor ->
                 cursor
                     .rows {
                         val stored = StoredStatus(int(Sms.TYPE), int(Sms.STATUS), int(Sms.ERROR_CODE))
@@ -208,7 +226,8 @@ class MessageRepository
             val selection =
                 "${Mms.THREAD_ID} = $conversationId AND ${Mms.MESSAGE_BOX} != ${Mms.MESSAGE_BOX_DRAFTS} " +
                     "AND ${Mms.MESSAGE_TYPE} IN ($MMS_SENT, $MMS_NOTIFICATION, $MMS_RECEIVED)"
-            return query(Mms.CONTENT_URI, columns, selection, "${Mms.DATE} DESC, ${Mms._ID} DESC").use { cursor ->
+            val order = "${Mms.DATE} DESC, ${Mms._ID} DESC"
+            return resolver.read(Mms.CONTENT_URI, columns, selection, order).use { cursor ->
                 cursor
                     .rows {
                         Message(
@@ -228,22 +247,6 @@ class MessageRepository
                     .toList()
             }
         }
-
-        private fun query(
-            uri: Uri,
-            columns: Array<String>?,
-            selection: String?,
-            order: String?,
-        ): Cursor = checkNotNull(resolver.query(uri, columns, selection, null, order)) { "The message store failed" }
-
-        private fun <T> Cursor.rows(read: Cursor.() -> T): Sequence<T> =
-            generateSequence { if (moveToNext()) this else null }.map { it.read() }
-
-        private fun Cursor.long(column: String): Long = getLong(getColumnIndexOrThrow(column))
-
-        private fun Cursor.int(column: String): Int = getInt(getColumnIndexOrThrow(column))
-
-        private fun Cursor.string(column: String): String? = getString(getColumnIndexOrThrow(column))
 
         private class StoredConversation(
             val conversation: Conversation,

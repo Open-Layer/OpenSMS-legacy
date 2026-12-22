@@ -26,12 +26,20 @@ data class NewMessage(
  * The messages of a conversation.
  *
  * @property text what another app wants to write, if anything.
+ * @property foundSmsId the message that the user was looking for, if any.
  */
 @Serializable
 data class Conversation(
     val id: Long,
     val text: String = "",
+    val foundSmsId: Long? = null,
 ) : NavKey
+
+@Serializable
+data object Search : NavKey
+
+@Serializable
+data object Settings : NavKey
 
 /** @return the screen that a notification or another app wants to open, if any. */
 internal fun Intent.toDestination(): NavKey? {
