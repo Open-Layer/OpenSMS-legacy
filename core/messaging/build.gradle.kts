@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":core:telephony"))
     implementation(libs.hilt.android)
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.libphonenumber)
     ksp(libs.hilt.compiler)
 
     testFixturesImplementation(project(":core:data"))

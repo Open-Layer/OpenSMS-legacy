@@ -9,10 +9,12 @@ import app.opensms.core.model.MessageAddress
 import app.opensms.core.model.MessageStatus
 import app.opensms.core.model.OutgoingMessage
 import app.opensms.core.model.SimCard
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -75,6 +77,18 @@ sealed interface ApiResult {
 
     data object SimUnavailable : Rejected
 
+    data object EmergencyNumber : Rejected
+
+    /** Short codes and premium numbers need that the user allows them. */
+    data object SpecialNumber : Rejected
+
+    /** The text is longer than one of the limits. */
+    data object TooManyParts : Rejected
+
+    class LimitReached(
+        val retryAfter: Duration,
+    ) : Rejected
+
     /** The message store failed. The client can repeat the request, with the same key. */
     data object Unavailable : Rejected
 }
@@ -99,10 +113,14 @@ class ApiMessages
         private val outgoing: OutgoingRepository,
         private val accepted: AcceptedMessages,
         private val sender: MessageSender,
+        private val rules: SendRules,
         private val clock: Clock,
     ) {
         /** Two simultaneous requests with the same key must not send two messages. */
         private val mutex = Mutex()
+
+        /** What the clients sent, from the newest to the oldest. */
+        val activity: Flow<List<AcceptedMessage>> get() = accepted.activity
 
         fun sims(): List<SimCard> = sender.sims()
 
@@ -124,7 +142,20 @@ class ApiMessages
             origin: ApiOrigin,
         ): ApiResult {
             val sim = if (request.simSlot == null) defaultSim() else sims().find { it.slot == request.simSlot }
-            if (sim == null && request.simSlot != null) return ApiResult.SimUnavailable
+            val problem =
+                if (sim == null && request.simSlot != null) {
+                    ApiResult.SimUnavailable
+                } else {
+                    rules.problemOf(request.recipient, sim?.slot, sender.countParts(request.text))
+                }
+            return problem ?: send(request, sim, origin)
+        }
+
+        private suspend fun send(
+            request: ApiRequest,
+            sim: SimCard?,
+            origin: ApiOrigin,
+        ): ApiResult {
             val id = queue.enqueue(request.recipient, request.text, sim, origin)
             return id?.let { find(it) }?.let(ApiResult::Accepted) ?: ApiResult.Unavailable
         }

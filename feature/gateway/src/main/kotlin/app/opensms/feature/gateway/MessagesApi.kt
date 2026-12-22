@@ -102,6 +102,27 @@ private fun ApiResult.Rejected.problem(): Problem =
             invalid("sim_not_available", "There is no SIM ready in this slot")
         }
 
+        ApiResult.EmergencyNumber -> {
+            invalid("emergency_number", "The API never sends to emergency numbers")
+        }
+
+        ApiResult.SpecialNumber -> {
+            invalid("destination_not_allowed", "The user has to allow short codes and premium numbers on the phone")
+        }
+
+        ApiResult.TooManyParts -> {
+            invalid("text_too_long", "The text uses more SMS than the limits of the phone")
+        }
+
+        is ApiResult.LimitReached -> {
+            Problem(
+                HttpStatusCode.TooManyRequests,
+                "sending_limit_reached",
+                "The phone reached the limit of messages for this SIM or this recipient",
+                mapOf(HttpHeaders.RetryAfter to (retryAfter.seconds + 1).toString()),
+            )
+        }
+
         ApiResult.Unavailable -> {
             Problem(
                 HttpStatusCode.ServiceUnavailable,
@@ -132,7 +153,7 @@ private suspend fun ApplicationCall.receiveRequest(): ApiRequest {
 }
 
 private fun JsonObject.recipient(): MessageAddress =
-    string("to")?.takeIf(E164::matches)?.let(::MessageAddress)
+    string("to")?.takeIf { E164.matches(it) || SHORT_CODE.matches(it) }?.let(::MessageAddress)
         ?: throw invalid("invalid_recipient", "\"to\" must be a number in the E.164 format, such as +15555550100")
 
 private fun JsonObject.text(): String =
@@ -205,3 +226,6 @@ private val KEY = Regex("[!-~]{1,255}")
 
 /** A country never starts with 0, and the shortest complete numbers have 7 digits. */
 private val E164 = Regex("""\+[1-9][0-9]{6,14}""")
+
+/** The numbers without the code of the country are longer. */
+private val SHORT_CODE = Regex("[0-9]{3,6}")

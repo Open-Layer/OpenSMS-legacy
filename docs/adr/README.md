@@ -60,3 +60,4 @@ Link related ADRs when applicable.
 | [0014](0014-testing-strategy-and-ci.md) | Testing strategy and CI | Accepted |
 | [0015](0015-http-server-library.md) | HTTP server library | Accepted |
 | [0016](0016-sms-to-several-people.md) | SMS to several people from the app | Accepted |
+| [0017](0017-destination-types.md) | Recognizing emergency, short and premium numbers | Accepted |

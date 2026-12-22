@@ -46,6 +46,14 @@ data object Settings : NavKey
 @Serializable
 data object Gateway : NavKey
 
+/** Who sent messages through the API. */
+@Serializable
+data object GatewayActivity : NavKey
+
+/** How much the clients of the API can send. */
+@Serializable
+data object GatewayLimits : NavKey
+
 /** @return the screen that a notification or another app wants to open, if any. */
 internal fun Intent.toDestination(): NavKey? {
     // From the recent apps, Android repeats the intent that opened the app the last time.

@@ -33,31 +33,32 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun PortDialog(
-    port: Int,
+internal fun NumberDialog(
+    title: String,
+    value: Int,
+    range: IntRange,
     onChange: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val ports = GatewayOptions.PORTS
     // Selected, so that what the user writes replaces it.
-    val text = rememberTextFieldState(port.toString(), TextRange(0, port.toString().length))
+    val text = rememberTextFieldState(value.toString(), TextRange(0, value.toString().length))
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val chosen =
         text.text
             .toString()
             .toIntOrNull()
-            ?.takeIf { it in ports }
+            ?.takeIf { it in range }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.gateway_port)) },
+        title = { Text(title) },
         text = {
             OutlinedTextField(
                 state = text,
                 modifier = Modifier.focusRequester(focus),
-                supportingText = { Text(stringResource(R.string.gateway_port_range, ports.first, ports.last)) },
+                supportingText = { Text(stringResource(R.string.gateway_range, range.first, range.last)) },
                 isError = chosen == null,
-                inputTransformation = InputTransformation.maxLength(MAX_DIGITS),
+                inputTransformation = InputTransformation.maxLength(range.last.toString().length),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 lineLimits = TextFieldLineLimits.SingleLine,
             )
@@ -144,8 +145,6 @@ internal suspend fun Clipboard.copy(
     if (secret) clip.description.extras = PersistableBundle().apply { putBoolean(IS_SENSITIVE, true) }
     setClipEntry(ClipEntry(clip))
 }
-
-private const val MAX_DIGITS = 5
 
 /** `ClipDescription.EXTRA_IS_SENSITIVE`, which exists since Android 13. */
 private const val IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
