@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
 }
 
@@ -26,6 +27,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     ksp(libs.hilt.compiler)
 
+    testImplementation(testFixtures(project(":core:data")))
+    testImplementation(libs.androidx.test.core)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)

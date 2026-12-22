@@ -13,10 +13,13 @@ class FakeSmsProvider : ContentProvider() {
 
     var failQueries = false
 
+    /** As for an app that is not the default one. */
+    var readOnly = false
+
     override fun onCreate(): Boolean {
         database.execSQL(
             "CREATE TABLE sms (_id INTEGER PRIMARY KEY, address TEXT, body TEXT, date INTEGER, date_sent INTEGER, " +
-                "sub_id INTEGER, read INTEGER, seen INTEGER)",
+                "sub_id INTEGER, read INTEGER, seen INTEGER, type INTEGER, status INTEGER, error_code INTEGER)",
         )
         return true
     }
@@ -29,7 +32,7 @@ class FakeSmsProvider : ContentProvider() {
         sortOrder: String?,
     ): Cursor {
         check(!failQueries) { "Query rejected by the test" }
-        return database.query("sms", projection, selection, selectionArgs, null, null, sortOrder)
+        return database.query("sms", projection, where(uri, selection), selectionArgs, null, null, sortOrder)
     }
 
     override fun insert(
@@ -42,13 +45,21 @@ class FakeSmsProvider : ContentProvider() {
         values: ContentValues?,
         selection: String?,
         selectionArgs: Array<String>?,
-    ): Int = database.update("sms", values, selection, selectionArgs)
+    ): Int = if (readOnly) 0 else database.update("sms", values, where(uri, selection), selectionArgs)
 
     override fun delete(
         uri: Uri,
         selection: String?,
         selectionArgs: Array<String>?,
-    ): Int = database.delete("sms", selection, selectionArgs)
+    ): Int = database.delete("sms", where(uri, selection), selectionArgs)
 
     override fun getType(uri: Uri): String? = null
+
+    private fun where(
+        uri: Uri,
+        selection: String?,
+    ): String? {
+        val id = uri.lastPathSegment?.toLongOrNull() ?: return selection
+        return listOfNotNull("_id = $id", selection).joinToString(" AND ")
+    }
 }

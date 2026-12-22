@@ -15,6 +15,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Screen that requests the default messaging role and explains its limits.
 - Incoming SMS are stored in the message store of Android.
 - Transport that sends real SMS through the selected SIM and reports the result of each part. Debug builds simulate it by default.
+- Persistent queue that keeps the status of each message, retries only the failures that cannot duplicate it, and continues after a reboot.
 
 ### Changed
 
