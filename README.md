@@ -16,6 +16,20 @@ Open-source messaging app for Android that also works as an SMS and MMS gateway 
 - RCS chats are not available, because Android does not offer them to other apps.
 - Messages are sent through your mobile plan, with its prices and conditions. OpenSMS is not suitable for bulk sending.
 
+## Build
+
+You need JDK 17 and the Android SDK with platform 37.0.
+
+```bash
+./gradlew assembleDebug
+```
+
+```bash
+./gradlew check
+```
+
+Debug builds use a simulated transport and never send real messages.
+
 ## Documentation
 
 - [Architecture decisions](docs/adr/README.md)

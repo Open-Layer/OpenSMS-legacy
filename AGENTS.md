@@ -57,19 +57,23 @@ See docs/adr/0001-product-scope-v1.md.
 Kotlin, Jetpack Compose and Material 3, with `minSdk` 29
 and modules split by responsibility.
 
+Run `./gradlew check assembleDebug assembleRelease` before
+opening a pull request. It needs JDK 17 and the Android SDK
+platform 37.0.
+
 Read docs/adr/README.md before changing code. Record new
 decisions there.
 
 ## Current Status
 
-The v1 decisions are approved and recorded. There is no
-application code yet.
+The v1 decisions are approved and recorded. The project
+skeleton exists, but the app cannot read or send messages
+yet.
 
 Still pending:
 
 - HTTP server library, until its technical test passes
   (docs/adr/0015-http-server-library.md).
-- `applicationId`.
 - Devices and carriers for MMS validation.
 - Text of the privacy policy.
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conversations_title">Messages</string>
+    <string name="conversations_pending_title">OpenSMS is in development</string>
+    <string name="conversations_pending_body">This version cannot read or send messages yet.</string>
+</resources>

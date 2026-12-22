@@ -18,5 +18,26 @@ jobs:
         AGENTS.md
   secrets:
     uses: Open-Layer/.github/.github/workflows/secret-scan.yml@c304d3a3e1f9955ded9fc84acd16a3aa7a4ec115
-  # Add project-specific lint, type checking, builds and tests here.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: checks
+            tasks: check
+          - name: builds
+            tasks: assembleDebug assembleRelease
+    name: android (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: ./gradlew --continue ${{ matrix.tasks }}
   # Update reusable workflow pins only after reviewing the corporate changes.

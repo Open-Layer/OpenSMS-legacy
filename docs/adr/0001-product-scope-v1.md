@@ -26,7 +26,7 @@ v1 includes:
 
 v1 does not include a relay or cloud server, multiple phones, bulk sending, scheduled messages, backup and restore, or F-Droid.
 
-The visible name is OpenSMS. The `applicationId` is recorded when the project domain is active.
+The visible name is OpenSMS. The `applicationId` is `app.opensms`. It cannot change after the first Google Play release.
 
 Work follows three internal milestones: SMS messaging, then the gateway, then MMS. The v1.0 release waits for all three.
 
