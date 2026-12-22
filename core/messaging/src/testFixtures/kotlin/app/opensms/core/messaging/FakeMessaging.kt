@@ -3,7 +3,9 @@ package app.opensms.core.messaging
 import android.app.Application
 import android.app.role.RoleManager
 import app.opensms.core.data.InMemoryRepositories
+import app.opensms.core.model.FailureReason
 import app.opensms.core.model.OutgoingMessage
+import app.opensms.core.telephony.Handover
 import app.opensms.core.telephony.SimCards
 import app.opensms.core.telephony.SmsRole
 import org.robolectric.Shadows.shadowOf
@@ -23,6 +25,7 @@ class FakeMessaging(
     val access = MessagingAccess(SmsRole(application))
     val sender =
         MessageSender(queue, repositories.outgoing, repositories.messages, SimCards(application), transport)
+    val api = newApi()
 
     init {
         roles.addAvailableRole(RoleManager.ROLE_SMS)
@@ -31,6 +34,13 @@ class FakeMessaging(
 
     /** As after a restart of the app. */
     fun newQueue() = SendQueue(repositories.outgoing, transport, SmsRole(application), QueueAlarm(application), clock)
+
+    fun newApi() = ApiMessages(newQueue(), repositories.outgoing, repositories.accepted, sender, clock)
+
+    /** @param reason `null` to accept the messages again. */
+    fun rejectWith(reason: FailureReason?) {
+        transport.handover = reason?.let(Handover::Rejected) ?: Handover.Accepted
+    }
 
     fun holdRole() = roles.addHeldRole(RoleManager.ROLE_SMS)
 

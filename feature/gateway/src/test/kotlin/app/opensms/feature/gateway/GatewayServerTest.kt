@@ -2,6 +2,7 @@ package app.opensms.feature.gateway
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import app.opensms.core.messaging.FakeMessaging
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -27,7 +28,8 @@ class GatewayServerTest {
     private val clock = TestClock()
     private val token = GatewayToken(application, clock)
     private val valid = token.create()
-    private val api = GatewayApi(GatewayAccess(token, FailedAttempts(clock)))
+    private val api =
+        GatewayApi(GatewayAccess(token, FailedAttempts(clock)), MessagesApi(FakeMessaging(application).api))
     private var allowed = true
     private var server = server()
 

@@ -48,6 +48,8 @@ See docs/adr/0001-product-scope-v1.md.
   GPL projects, including Traccar SMS Gateway and Fossify
   Messages. See
   docs/adr/0002-license-and-reference-policy.md.
+- docs/openapi.yaml is the contract of the API. Change it
+  together with the code. The tests compare them.
 - The API uses HTTP without encryption by an explicit
   maintainer decision. Keep the controls listed in
   docs/adr/0006-api-authentication-and-transport.md.
@@ -67,8 +69,9 @@ decisions there.
 ## Current Status
 
 The v1 decisions are approved and recorded. The app sends,
-receives, shows and notifies SMS. MMS and the gateway do
-not exist yet.
+receives, shows and notifies SMS. The gateway sends SMS and
+tells their status. MMS, webhooks and history through the
+API do not exist yet.
 
 Still pending:
 

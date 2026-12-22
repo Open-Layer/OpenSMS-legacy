@@ -4,6 +4,7 @@ This directory contains project-specific documentation.
 
 ## Contents
 
+- [API contract](openapi.yaml)
 - [Architecture decisions](adr/README.md)
 - [Deployment and operations](../deploy/README.md)
 - [Agent instructions](../AGENTS.md)
@@ -17,4 +18,4 @@ This directory contains project-specific documentation.
 - Do not document unapproved features as implemented or supported.
 - Never include production credentials, customer data or secrets.
 
-The v1 architecture and technology stack are approved and recorded in the [ADRs](adr/README.md). There is no application code yet.
+The v1 architecture and technology stack are approved and recorded in the [ADRs](adr/README.md).

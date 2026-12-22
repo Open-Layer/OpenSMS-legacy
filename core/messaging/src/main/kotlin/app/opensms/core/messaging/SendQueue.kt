@@ -1,6 +1,7 @@
 package app.opensms.core.messaging
 
 import android.util.Log
+import app.opensms.core.data.AcceptedMessage
 import app.opensms.core.data.OutgoingPart
 import app.opensms.core.data.OutgoingRecord
 import app.opensms.core.data.OutgoingRepository
@@ -15,6 +16,7 @@ import app.opensms.core.telephony.SendReport.Outcome
 import app.opensms.core.telephony.SendReportHandler
 import app.opensms.core.telephony.SmsRole
 import app.opensms.core.telephony.SmsRoleStatus
+import app.opensms.core.telephony.countSmsParts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -55,20 +57,31 @@ class SendQueue
         /**
          * Stores the message and sends it.
          *
+         * @param origin the request of the API, or `null` if the user wrote the message on the phone.
          * @return the identifier of the message, or `null` if OpenSMS is not the default app.
          */
         suspend fun enqueue(
             recipient: MessageAddress,
             text: String,
             sim: SimCard?,
+            origin: ApiOrigin? = null,
         ): String? {
-            val id = UUID.randomUUID().toString()
+            val accepted =
+                AcceptedMessage(
+                    id = UUID.randomUUID().toString(),
+                    simSlot = sim?.slot,
+                    parts = countSmsParts(text),
+                    acceptedAt = clock.millis(),
+                    client = origin?.client,
+                    keyHash = origin?.keyHash,
+                    contentHash = origin?.contentHash,
+                )
             val added =
                 exclusively {
                     val held = role.status == SmsRoleStatus.HELD
-                    (held && messages.add(id, recipient, text, sim, clock.millis())).also { if (it) advance() }
+                    (held && messages.add(accepted, recipient, text, sim)).also { if (it) advance() }
                 }
-            return id.takeIf { added }
+            return accepted.id.takeIf { added }
         }
 
         /** Sends what is due, and decides when to continue. */

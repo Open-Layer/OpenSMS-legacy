@@ -19,10 +19,11 @@ class Answer(
 class TestClient(
     private val port: Int,
 ) {
+    /** @param headers with `null`, the header is not sent. */
     fun send(
         method: String,
         path: String,
-        headers: Map<String, String> = emptyMap(),
+        headers: Map<String, String?> = emptyMap(),
         body: String? = null,
     ): Answer =
         Socket(LOCALHOST, port).use { socket ->
@@ -30,7 +31,9 @@ class TestClient(
             val all =
                 mapOf("Host" to "127.0.0.1:$port", "Connection" to "close") +
                     (if (method == "GET") emptyMap() else mapOf("Content-Length" to bytes.size.toString())) + headers
-            val head = "$method $path HTTP/1.1\r\n" + all.map { (name, value) -> "$name: $value\r\n" }.joinToString("")
+            val head =
+                "$method $path HTTP/1.1\r\n" +
+                    all.filterValues { it != null }.map { (name, value) -> "$name: $value\r\n" }.joinToString("")
             socket.soTimeout = TIMEOUT
             socket.getOutputStream().run {
                 write("$head\r\n".toByteArray())

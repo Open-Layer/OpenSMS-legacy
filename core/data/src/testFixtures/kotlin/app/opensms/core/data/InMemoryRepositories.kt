@@ -8,13 +8,14 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 class InMemoryRepositories(
     context: Context,
 ) {
-    private val dao =
+    private val database =
         Room
             .inMemoryDatabaseBuilder<GatewayDatabase>(context)
             .setDriver(AndroidSQLiteDriver())
             .build()
-            .outgoing()
+    private val dao = database.outgoing()
 
+    val accepted = AcceptedMessages(database.accepted())
     val outgoing = OutgoingRepository(dao, SmsStore(context))
     val messages = MessageRepository(context, dao)
 }
