@@ -41,7 +41,7 @@ class MessageSenderTest {
                     .single()
                     .simSlot,
             )
-            assertEquals(listOf(MessageStatus.SENDING), statuses())
+            assertEquals(listOf(MessageStatus.SUBMITTED), statuses())
         }
 
     @Test
@@ -61,7 +61,7 @@ class MessageSenderTest {
                     .last()
                     .simSlot,
             )
-            assertEquals(listOf(MessageStatus.SENDING), statuses())
+            assertEquals(listOf(MessageStatus.SUBMITTED), statuses())
         }
 
     @Test

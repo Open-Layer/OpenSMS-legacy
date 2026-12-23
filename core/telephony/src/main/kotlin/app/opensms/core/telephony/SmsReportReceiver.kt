@@ -127,21 +127,37 @@ internal fun sendOutcome(resultCode: Int): Outcome =
         }
     }
 
-/** @return `null` while the network is still trying, or if the message could not be delivered. It stays as sent. */
+/** @return `null` while the network is still trying, or if the report cannot be read. The message stays as sent. */
 private fun Intent.deliveryOutcome(): Outcome? {
     val format = getStringExtra("format") ?: SmsMessage.FORMAT_3GPP
     val report = getByteArrayExtra("pdu")?.let { SmsMessage.createFromPdu(it, format) }
-    return if (report != null && isDelivered(format, report.status)) Outcome.Delivered else null
+    return report?.let { deliveryOutcome(format, it.status) }
 }
 
-internal fun isDelivered(
+internal fun deliveryOutcome(
     format: String,
     status: Int,
-): Boolean =
-    if (format == SmsMessage.FORMAT_3GPP2) (status shr CDMA_ERROR_CLASS) == 0 else status < GSM_FIRST_NOT_DELIVERED
+): Outcome? =
+    if (format == SmsMessage.FORMAT_3GPP2) {
+        when (status shr CDMA_ERROR_CLASS) {
+            0 -> Outcome.Delivered
+            CDMA_PERMANENT -> Outcome.Undelivered
+            else -> null
+        }
+    } else {
+        when {
+            status < GSM_FIRST_NOT_DELIVERED -> Outcome.Delivered
+            status < GSM_FIRST_FINAL -> null
+            else -> Outcome.Undelivered
+        }
+    }
 
 /** The values below it mean that the transaction is complete, in 3GPP TS 23.040, section 9.2.3.15. */
 private const val GSM_FIRST_NOT_DELIVERED = 0x20
 
+/** From this one, the network does not try again. */
+private const val GSM_FIRST_FINAL = 0x40
+
 /** Position of the error class in the status of 3GPP2 C.S0015-B, section 4.5.21, as SmsMessage returns it. */
 private const val CDMA_ERROR_CLASS = 24
+private const val CDMA_PERMANENT = 3

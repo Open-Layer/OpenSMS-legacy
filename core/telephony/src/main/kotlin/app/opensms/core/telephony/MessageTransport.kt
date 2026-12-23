@@ -49,6 +49,9 @@ data class SendReport(
 
         data object Delivered : Outcome
 
+        /** It was sent, but the network cannot deliver it and will not try again. */
+        data object Undelivered : Outcome
+
         data class Failed(
             val reason: FailureReason,
         ) : Outcome

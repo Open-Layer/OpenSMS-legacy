@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import app.opensms.core.messaging.ApiMessages
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,9 @@ import javax.inject.Inject
 internal class GatewayService : Service() {
     @Inject
     lateinit var gateway: Gateway
+
+    @Inject
+    lateinit var messages: ApiMessages
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val notifications by lazy { GatewayNotifications(this) }
@@ -46,6 +50,8 @@ internal class GatewayService : Service() {
             job =
                 scope.launch {
                     launch { gateway.status.collect { notifications.update(it) } }
+                    // Also without a network, because the messages were already accepted.
+                    launch(Dispatchers.Default) { messages.serve() }
                     launch(Dispatchers.Default) { gateway.run() }.join()
                     // OpenSMS is not the default app anymore. The API continues if it is again.
                     stopSelf()

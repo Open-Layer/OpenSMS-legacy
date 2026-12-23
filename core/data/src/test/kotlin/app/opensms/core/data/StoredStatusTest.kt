@@ -9,7 +9,13 @@ import org.junit.Test
 class StoredStatusTest {
     @Test
     fun `each status is read as it was written`() {
-        MessageStatus.entries.forEach { assertEquals(it to null, StoredStatus.of(it, null).toStatus()) }
+        val undelivered = MessageStatus.UNDELIVERED to FailureReason.NOT_DELIVERED
+        assertEquals(undelivered, StoredStatus.of(undelivered.first, undelivered.second).toStatus())
+        // The others are only in the queue.
+        val queue = setOf(MessageStatus.SCHEDULED, MessageStatus.PROCESSING, MessageStatus.REJECTED)
+        (MessageStatus.entries - queue - undelivered.first).forEach {
+            assertEquals(it to null, StoredStatus.of(it, null).toStatus())
+        }
         FailureReason.entries.forEach {
             assertEquals(MessageStatus.FAILED to it, StoredStatus.of(MessageStatus.FAILED, it).toStatus())
             assertEquals(MessageStatus.QUEUED to it, StoredStatus.of(MessageStatus.QUEUED, it).toStatus())

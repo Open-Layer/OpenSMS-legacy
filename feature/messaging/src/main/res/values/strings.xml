@@ -39,6 +39,8 @@
     <string name="status_sending">Sending</string>
     <string name="status_sent">Sent</string>
     <string name="status_delivered">Delivered</string>
+    <string name="status_undelivered">Not delivered</string>
+    <string name="status_canceled">Canceled</string>
     <string name="status_failed">Not sent</string>
     <string name="status_unknown">Could not confirm that it was sent</string>
     <string name="failed_title">Your messages could not be read</string>

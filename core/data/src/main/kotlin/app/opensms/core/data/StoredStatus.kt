@@ -33,15 +33,23 @@ internal data class StoredStatus(
             }
 
             Sms.MESSAGE_TYPE_OUTBOX -> {
-                MessageStatus.SENDING to null
+                MessageStatus.SUBMITTED to null
             }
 
             Sms.MESSAGE_TYPE_FAILED -> {
-                if (errorCode == UNKNOWN_CODE) MessageStatus.UNKNOWN to null else MessageStatus.FAILED to failure
+                when (errorCode) {
+                    UNKNOWN_CODE -> MessageStatus.UNKNOWN to null
+                    CANCELED_CODE -> MessageStatus.CANCELED to null
+                    else -> MessageStatus.FAILED to failure
+                }
             }
 
             else -> {
-                (if (status == Sms.STATUS_COMPLETE) MessageStatus.DELIVERED else MessageStatus.SENT) to null
+                when {
+                    status == Sms.STATUS_COMPLETE -> MessageStatus.DELIVERED to null
+                    status >= Sms.STATUS_FAILED -> MessageStatus.UNDELIVERED to FailureReason.NOT_DELIVERED
+                    else -> MessageStatus.SENT to null
+                }
             }
         }
 
@@ -51,15 +59,27 @@ internal data class StoredStatus(
         /** @return the condition that finds the outgoing messages for which [toStatus] returns the status. */
         fun selection(status: MessageStatus): String {
             val delivered = "${Sms.STATUS} = ${Sms.STATUS_COMPLETE}"
-            val unknown = "${Sms.ERROR_CODE} = $UNKNOWN_CODE"
+            val undelivered = "${Sms.STATUS} >= ${Sms.STATUS_FAILED}"
             val (type, condition) =
                 when (status) {
                     MessageStatus.QUEUED -> Sms.MESSAGE_TYPE_QUEUED to null
-                    MessageStatus.SENDING -> Sms.MESSAGE_TYPE_OUTBOX to null
-                    MessageStatus.SENT -> Sms.MESSAGE_TYPE_SENT to "NOT $delivered"
+
+                    MessageStatus.SUBMITTED -> Sms.MESSAGE_TYPE_OUTBOX to null
+
+                    MessageStatus.SENT -> Sms.MESSAGE_TYPE_SENT to "NOT ($delivered OR $undelivered)"
+
                     MessageStatus.DELIVERED -> Sms.MESSAGE_TYPE_SENT to delivered
-                    MessageStatus.FAILED -> Sms.MESSAGE_TYPE_FAILED to "NOT $unknown"
-                    MessageStatus.UNKNOWN -> Sms.MESSAGE_TYPE_FAILED to unknown
+
+                    MessageStatus.UNDELIVERED -> Sms.MESSAGE_TYPE_SENT to undelivered
+
+                    MessageStatus.FAILED -> Sms.MESSAGE_TYPE_FAILED to OTHER_CODE
+
+                    MessageStatus.UNKNOWN -> Sms.MESSAGE_TYPE_FAILED to "${Sms.ERROR_CODE} = $UNKNOWN_CODE"
+
+                    MessageStatus.CANCELED -> Sms.MESSAGE_TYPE_FAILED to "${Sms.ERROR_CODE} = $CANCELED_CODE"
+
+                    // The store never has them.
+                    MessageStatus.SCHEDULED, MessageStatus.PROCESSING, MessageStatus.REJECTED -> return "0"
                 }
             return listOfNotNull("${Sms.TYPE} = $type", condition).joinToString(" AND ")
         }
@@ -67,6 +87,8 @@ internal data class StoredStatus(
         /** Far from the codes that other apps and modems use. */
         private const val FIRST_CODE = 71_000
         private const val UNKNOWN_CODE = 70_999
+        private const val CANCELED_CODE = 70_998
+        private const val OTHER_CODE = "${Sms.ERROR_CODE} NOT IN ($UNKNOWN_CODE, $CANCELED_CODE)"
 
         fun of(
             status: MessageStatus,
@@ -74,18 +96,38 @@ internal data class StoredStatus(
         ): StoredStatus {
             val errorCode = failure?.let { FIRST_CODE + it.code } ?: 0
             return when (status) {
-                MessageStatus.QUEUED -> StoredStatus(Sms.MESSAGE_TYPE_QUEUED, Sms.STATUS_PENDING, errorCode)
+                MessageStatus.SCHEDULED, MessageStatus.QUEUED -> {
+                    StoredStatus(Sms.MESSAGE_TYPE_QUEUED, Sms.STATUS_PENDING, errorCode)
+                }
 
-                MessageStatus.SENDING -> StoredStatus(Sms.MESSAGE_TYPE_OUTBOX, Sms.STATUS_PENDING, 0)
+                MessageStatus.PROCESSING, MessageStatus.SUBMITTED -> {
+                    StoredStatus(Sms.MESSAGE_TYPE_OUTBOX, Sms.STATUS_PENDING, 0)
+                }
 
-                MessageStatus.SENT -> StoredStatus(Sms.MESSAGE_TYPE_SENT, Sms.STATUS_PENDING, 0)
+                MessageStatus.SENT -> {
+                    StoredStatus(Sms.MESSAGE_TYPE_SENT, Sms.STATUS_PENDING, 0)
+                }
 
-                MessageStatus.DELIVERED -> StoredStatus(Sms.MESSAGE_TYPE_SENT, Sms.STATUS_COMPLETE, 0)
+                MessageStatus.DELIVERED -> {
+                    StoredStatus(Sms.MESSAGE_TYPE_SENT, Sms.STATUS_COMPLETE, 0)
+                }
 
-                MessageStatus.FAILED -> StoredStatus(Sms.MESSAGE_TYPE_FAILED, Sms.STATUS_FAILED, errorCode)
+                MessageStatus.UNDELIVERED -> {
+                    StoredStatus(Sms.MESSAGE_TYPE_SENT, Sms.STATUS_FAILED, 0)
+                }
 
-                // Other apps have no equivalent. They must not show it as sent.
-                MessageStatus.UNKNOWN -> StoredStatus(Sms.MESSAGE_TYPE_FAILED, Sms.STATUS_NONE, UNKNOWN_CODE)
+                MessageStatus.FAILED, MessageStatus.REJECTED -> {
+                    StoredStatus(Sms.MESSAGE_TYPE_FAILED, Sms.STATUS_FAILED, errorCode)
+                }
+
+                // Other apps have no equivalent for these. They must not show them as sent.
+                MessageStatus.UNKNOWN -> {
+                    StoredStatus(Sms.MESSAGE_TYPE_FAILED, Sms.STATUS_NONE, UNKNOWN_CODE)
+                }
+
+                MessageStatus.CANCELED -> {
+                    StoredStatus(Sms.MESSAGE_TYPE_FAILED, Sms.STATUS_NONE, CANCELED_CODE)
+                }
             }
         }
     }

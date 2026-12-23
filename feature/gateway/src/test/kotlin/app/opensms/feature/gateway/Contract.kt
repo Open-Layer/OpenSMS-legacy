@@ -23,6 +23,9 @@ class Contract {
                 }
             }.toSet()
 
+    /** For example, "GET /v1/sims". */
+    val operations: Set<String> = answers.map { it.substringBeforeLast(" ") }.toSet()
+
     val problemCodes: Set<Any?> =
         document
             .map("components")

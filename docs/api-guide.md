@@ -9,7 +9,7 @@ OpenSMS turns an Android phone into an SMS gateway for your own systems. They se
 ## Turn it on
 
 1. Connect the phone and your system to the same network.
-2. In OpenSMS, open **Settings > Local network API** and turn it on.
+2. In OpenSMS, open **Settings > Local network API > API settings** and turn it on.
 3. Copy the token. The phone shows it only once. If you lose it, or if someone else could have read it, create another one: the previous one stops working.
 4. Prevent Android from stopping the app, with the steps that the same screen shows for your phone.
 
@@ -39,92 +39,141 @@ curl "$OPENSMS_URL/v1/messages" \
   -H "Authorization: Bearer $OPENSMS_TOKEN" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-1024" \
-  -d '{"to": "+15555550100", "text": "Your order is ready"}'
+  -d '{"to": "+15555550100", "message": "Your order is ready"}'
 ```
 
 | Field | Meaning |
 |---|---|
-| `to` | The number of one person, with `+` and the code of the country. |
-| `text` | The text. A long one uses several SMS, and the carrier charges each one. |
-| `sim` | Optional. The slot of the SIM, from 1. `GET /v1/sims` lists them. |
+| `to` | The number of one person, or a list of numbers. Use `+` and the code of the country. Without them, the phone uses the country of its SIM. |
+| `message` | The text. A long one uses several SMS, and the carrier charges each one. |
+| `slot` | Optional. The slot of the SIM, from 0. `GET /v1/sims` lists them. |
+| `reference` | Optional. What your system uses to find the operation later. |
 
-The phone answers `202` and sends the message as soon as possible:
+The phone stores the request and answers `202`:
 
 ```json
 {
-  "id": "0f8b3c1e-6a53-4f0e-9d0b-2f1f6f0f7f11",
-  "conversation": "12",
-  "direction": "outgoing",
-  "status": "sending",
-  "from": null,
-  "to": "+15555550100",
-  "text": "Your order is ready",
-  "sim": 1,
-  "parts": 1,
-  "failure": null,
-  "acceptedAt": "2026-01-31T18:00:00.000Z",
-  "updatedAt": "2026-01-31T18:00:00.000Z"
+  "operationId": "op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b",
+  "status": "QUEUED",
+  "total": 1,
+  "accepted": 1,
+  "rejected": 0,
+  "createdAt": "2026-01-31T18:00:00.000Z"
 }
 ```
 
-**Always send an `Idempotency-Key`**, different for each message. If there is no answer, repeat the request with the same key: for 24 hours, the phone answers `200` with the first message and does not send it again.
+**Always send an `Idempotency-Key`**, different for each request. If there is no answer, repeat the request with the same key: for 24 hours, the phone answers with the first operation and does not send anything again. That answer has the header `Idempotency-Replayed: true`.
 
-**How many SMS a text uses.** One SMS has 160 characters, or 70 if the text has emojis or letters that are not in the basic alphabet of SMS, such as `á`, `í`, `ó` and `ú`. The letters `é`, `ñ`, `¡` and `¿` are in it. The field `parts` says how many SMS the message uses.
+**How many SMS a text uses.** One SMS has 160 characters, or 70 if the text has emojis or letters that are not in the basic alphabet of SMS, such as `á`, `í`, `ó` and `ú`. The letters `é`, `ñ`, `¡` and `¿` are in it. The field `segments` of each message says how many SMS it uses.
 
-## Know the status of a message
+## Send to many people
 
-Use the `id` of the answer:
+Use a list in the same request:
 
 ```bash
-curl "$OPENSMS_URL/v1/messages/0f8b3c1e-6a53-4f0e-9d0b-2f1f6f0f7f11" \
+curl "$OPENSMS_URL/v1/messages" \
+  -H "Authorization: Bearer $OPENSMS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: notice-12" \
+  -d '{
+    "to": ["+15555550100", "+15555550101", "+15555550102"],
+    "message": "Tomorrow we open at 9",
+    "reference": "notice-12"
+  }'
+```
+
+- The phone sends the messages one by one, even if your system disconnects. It waits 10 seconds between them, for each SMS that the text uses. You can change it on the phone, in **Settings > Local network API > API settings**.
+- A list of 1,000 people takes almost 3 hours. Meanwhile, a request for one person does not wait.
+- If a number is not valid, its message is `REJECTED` and the others are sent. If none is valid, the answer is `422`.
+- A repeated number receives only one message.
+- If you turn off the API, the messages wait until you turn it on.
+
+## Follow an operation
+
+```bash
+curl "$OPENSMS_URL/v1/operations/op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b" \
   -H "Authorization: Bearer $OPENSMS_TOKEN"
 ```
 
-| `status` | Meaning | What to do |
+`stats` has how many messages have each status, and `status` summarizes them:
+
+| `status` of the operation | Meaning |
+|---|---|
+| `SCHEDULED`, `QUEUED` | No message has been sent yet. |
+| `PROCESSING` | Some messages do not have a result yet. |
+| `COMPLETED` | All were sent. |
+| `PARTIALLY_COMPLETED` | It finished, but only some were sent, or some are not confirmed. |
+| `FAILED` | None was sent. |
+| `CANCELED` | It was canceled before sending any message. |
+
+`GET /v1/operations/{id}/messages` lists its messages, and `GET /v1/messages/{id}` has the details of one of them:
+
+| `status` of the message | Meaning | What to do |
 |---|---|---|
-| `queued` | The phone will send it. If `failure` has a value, an attempt failed and there will be another one. | Wait. |
-| `sending` | Android has it, without a result yet. | Wait. |
-| `sent` | The network accepted it. | Nothing. It changes to `delivered` only if the carrier reports it. |
-| `delivered` | The other phone has it. | Nothing. |
-| `failed` | It was not sent. `failure` says why. | Solve the reason and send another message. |
-| `unknown` | The phone could not know the result. It could have arrived. | Decide whether to send it again. |
+| `QUEUED` | The phone will send it. If `errorCode` has a value, an attempt failed and there will be another one. | Wait. |
+| `PROCESSING`, `SUBMITTED` | Android has it, without a result yet. | Wait. |
+| `SENT` | The network accepted it. | Nothing. It changes to `DELIVERED` only if the carrier reports it. |
+| `DELIVERED` | The other phone has it. | Nothing. |
+| `UNDELIVERED` | The network could not deliver it. | Check the number, and retry it. |
+| `FAILED` | It was not sent. `errorCode` says why. | Solve the reason, and retry it. |
+| `UNKNOWN` | The phone could not know the result. It could have arrived. | Decide whether to send another message. |
+| `REJECTED` | The number is not valid or is not allowed. | Correct the number. |
+| `CANCELED` | It was canceled before it was sent. | Nothing. |
 
-Android does not say that the SIM has no credit. The messages usually end as `failed` with `unspecified`, but some carriers accept them and never deliver them. If several messages in a row fail, stop and check the credit.
+Android does not say that the SIM has no credit. The messages usually end as `FAILED` with `unspecified`, but some carriers accept them and never deliver them. If several messages in a row fail, stop and check the credit.
 
-The screen **Activity** of the phone shows the status of every message of the API, without the text or the number.
+The phone shows the same in **Settings > Local network API**: the totals, the operations, the messages, and the events and errors. It keeps them for 30 days.
 
-## Read the history
+## Cancel and retry
 
-By default, a system can only read the messages that were sent through the API. To read all the SMS of the phone, turn on **Allow reading all your SMS** in the screen of the API. Only the phone can change it.
+| Request | What it does |
+|---|---|
+| `POST /v1/operations/{id}/cancel` | Cancels the messages that were not sent. |
+| `POST /v1/messages/{id}/cancel` | Cancels one message, if it was not sent. |
+| `POST /v1/messages/{id}/retry` | Sends again a message that is `FAILED` or `UNDELIVERED`. |
 
-> Any system with the token will be able to read private conversations and verification codes. Turn it on only if you need it.
+They do not need a body. If it is not possible, the answer is `409`.
+
+The phone also tries again by itself when there is no signal, up to 5 times. You can change it in **API settings**.
+
+## Find messages and operations
+
+`GET /v1/messages` reads the messages of all the operations:
 
 ```bash
 curl --get "$OPENSMS_URL/v1/messages" \
   -H "Authorization: Bearer $OPENSMS_TOKEN" \
-  --data-urlencode "direction=outgoing" \
-  --data-urlencode "status=failed" \
-  --data-urlencode "since=2026-01-31T00:00:00Z"
+  --data-urlencode "status=FAILED" \
+  --data-urlencode "sentSince=2026-01-31T00:00:00Z"
 ```
 
-| Parameter | Meaning |
-|---|---|
-| `direction` | `incoming` or `outgoing`. |
-| `status` | One status of the outgoing messages. |
-| `number` | Only the messages with this number. |
-| `since`, `before` | From this date, and before this date. |
-| `limit` | From 1 to 100 messages in each page. The default is 50. |
-| `cursor` | The `nextCursor` of the previous page. |
+| Parameter | Where | Meaning |
+|---|---|---|
+| `status`, `to`, `slot` | Messages | One status, one number or one SIM. |
+| `sentSince`, `sentBefore` | Messages | Sent from this date, and before this date. |
+| `operationId` | Messages | Only one operation. |
+| `reference` | Messages and operations | The one of the request. |
+| `since`, `before` | Operations | Received from this date, and before this date. |
+| `limit` | All the lists | From 1 to 100 elements in each page. The default is 50. |
+| `cursor` | All the lists | The `nextCursor` of the previous page. |
 
-The messages go from the newest to the oldest. If `nextCursor` is not `null`, there are more: repeat the request with the same filters and that `cursor`.
+The lists go from the newest request to the oldest. If `pagination.nextCursor` is not `null`, there are more: repeat the request with the same filters and that `cursor`.
 
-`GET /v1/conversations` lists the conversations, and `GET /v1/conversations/{id}/messages` reads one of them. The groups and the MMS are not included.
+`GET /v1/status` has the version of the app, when the API started, and the totals.
+
+## Read all the SMS of the phone
+
+By default, a system can only read the messages that were sent through the API. To read all the SMS, turn on **Allow reading all your SMS** in **API settings**. Only the phone can change it.
+
+> Any system with the token will be able to read private conversations and verification codes. Turn it on only if you need it.
+
+`GET /v1/conversations` lists the conversations, and `GET /v1/conversations/{id}/messages` reads one of them, with the filters `direction` (`incoming` or `outgoing`), `status`, `since` and `before`. The groups and the MMS are not included.
 
 ## How much you can send
 
 OpenSMS has no limit of messages, so protect the token: anyone who has it can spend all the balance of your SIM. If someone else could have read it, replace it on the phone.
 
-Carriers can block a line that sends the same text to many people, and many countries require the consent of each person. Leave some seconds between messages, and check your balance before a long list. On Android 10 to 12, the phone can also ask you for confirmation if an app sends more than 30 SMS in one minute.
+Carriers can block a line that sends the same text to many people, and many countries require the consent of each person. Keep the pause between the messages of a list, and check your balance before a long one. On Android 10 to 12, the phone can also ask you for confirmation if an app sends more than 30 SMS in one minute.
 
 The API never sends to emergency numbers. Short codes and premium numbers need your permission, on the phone.
 
@@ -135,7 +184,7 @@ They have the format of [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Use 
 ```json
 {
   "type": "urn:opensms:problem:invalid_recipient",
-  "title": "\"to\" must be a number in the E.164 format, such as +15555550100",
+  "title": "\"to\" is not a valid number. Use the E.164 format, such as +15555550100",
   "status": 422,
   "code": "invalid_recipient"
 }
@@ -148,9 +197,10 @@ They have the format of [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Use 
 | 403 | `host_not_allowed` | Use the address and the port that the phone shows, not a name. |
 | 403 | `address_not_allowed` | Connect from the same network. To use a VPN, allow it on the phone. |
 | 403 | `history_not_allowed` | Allow reading the history on the phone. |
-| 404 | `message_not_found`, `conversation_not_found` | It does not exist, or it was deleted. |
-| 409 | `message_deleted` | The message of this key was deleted from the phone. Use another key to send it again. |
-| 422 | `invalid_recipient`, `invalid_text`, `text_too_long` and others | Correct the message. |
+| 404 | `message_not_found`, `operation_not_found`, `conversation_not_found` | It does not exist, or it is older than 30 days. |
+| 409 | `not_cancelable`, `not_retryable` | Read the message again: its status changed. |
+| 413 | `request_too_large` | Divide the list. A request can have 1 MiB, about 60,000 numbers. |
+| 422 | `invalid_recipient`, `invalid_message`, `message_too_long` and others | Correct the request. |
 | 429 | `too_many_failed_attempts` | Wait for the seconds of `Retry-After`. |
 | 503 | `phone_not_ready` | Repeat the request with the same key. OpenSMS must be the default messaging app. |
 
@@ -158,7 +208,7 @@ If there is no answer, check that the phone is on, in the same network, and that
 
 ## Example in Python
 
-It sends a message, repeats the request if there is no answer, and waits for the result. It only needs Python.
+It sends a message to several people, repeats the request if there is no answer, and waits for the results. It only needs Python.
 
 ```python
 import json
@@ -191,9 +241,14 @@ def call(method, path, body=None, key=None):
             time.sleep(5)
 
 
-message = call("POST", "/v1/messages", {"to": "+15555550100", "text": "Your order is ready"}, key="order-1024")
-while message["status"] in ("queued", "sending"):
-    time.sleep(2)
-    message = call("GET", f"/v1/messages/{message['id']}")
-print(message["status"], message["failure"])
+people = ["+15555550100", "+15555550101"]
+receipt = call("POST", "/v1/messages", {"to": people, "message": "Tomorrow we open at 9"}, key="notice-12")
+path = f"/v1/operations/{receipt['operationId']}"
+operation = call("GET", path)
+while operation["status"] in ("QUEUED", "PROCESSING"):
+    time.sleep(5)
+    operation = call("GET", path)
+print(operation["status"], operation["stats"])
+for message in call("GET", path + "/messages")["messages"]:
+    print(message["to"], message["status"])
 ```

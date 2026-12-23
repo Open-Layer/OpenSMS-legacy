@@ -18,7 +18,9 @@ internal class GatewayApi
     @Inject
     constructor(
         private val access: GatewayAccess,
+        private val phone: PhoneApi,
         private val messages: MessagesApi,
+        private val history: HistoryApi,
     ) {
         fun install(
             application: Application,
@@ -33,10 +35,9 @@ internal class GatewayApi
                 }
             }
             application.routing {
-                route(GatewayAccess.HEALTH) {
-                    answer(HttpMethod.Get to { call.respond(buildJsonObject { put("status", "ok") }) })
-                }
+                phone.install(this, place.startedAt)
                 messages.install(this)
+                history.install(this)
                 route("{...}") {
                     handle { throw Problem(HttpStatusCode.NotFound, "not_found", "There is nothing at this address") }
                 }

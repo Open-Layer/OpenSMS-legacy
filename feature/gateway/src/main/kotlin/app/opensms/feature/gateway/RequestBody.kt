@@ -15,7 +15,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.nio.charset.CharacterCodingException
 
-/** Fails with a [Problem] if the body is not a JSON object, or if it is too large to be a message. */
+/** Fails with a [Problem] if the body is not a JSON object, or if it is too large. */
 internal suspend fun ApplicationCall.receiveObject(): JsonObject {
     if (!hasJson()) {
         throw Problem(HttpStatusCode.UnsupportedMediaType, "unsupported_media_type", "Send application/json")
@@ -49,5 +49,5 @@ private fun parse(bytes: ByteArray): JsonElement? =
         null
     }
 
-/** A text message of the maximum length is much smaller. */
-internal const val MAX_BYTES = 64 * 1024L
+/** Enough for about 60,000 numbers. */
+internal const val MAX_BYTES = 1024 * 1024L

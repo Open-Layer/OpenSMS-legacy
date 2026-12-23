@@ -22,17 +22,11 @@ data class HistorySms(
     val message: Message,
     val conversationId: Long,
     val address: MessageAddress?,
-    val record: OutgoingRecord?,
-)
-
-/** A place in a list that goes from the newest to the oldest. Two elements can have the same date. */
-data class HistoryPosition(
-    val date: Long,
-    val id: Long,
+    val record: MessageRecord?,
 )
 
 /**
- * Which SMS to read. Without conditions, all of them.
+ * Which SMS of a conversation to read.
  *
  * @property incoming `null` for both.
  * @property status only the outgoing ones have it.
@@ -40,10 +34,9 @@ data class HistoryPosition(
  * @property before the first date to exclude.
  */
 data class HistoryFilter(
-    val conversationId: Long? = null,
+    val conversationId: Long,
     val incoming: Boolean? = null,
     val status: MessageStatus? = null,
-    val number: MessageAddress? = null,
     val since: Long? = null,
     val before: Long? = null,
 )
@@ -53,38 +46,33 @@ class MessageHistory
     @Inject
     internal constructor(
         @ApplicationContext context: Context,
-        private val outgoing: OutgoingDao,
+        private val outgoing: MessageDao,
     ) {
         private val resolver = context.contentResolver
 
-        /** @return the SMS, or `null` if it does not exist or is a draft. */
-        suspend fun find(smsId: Long): HistorySms? =
-            withContext(Dispatchers.IO) { readSms("${Sms._ID} = $smsId AND $NOT_DRAFT", limit = 1).firstOrNull() }
-
-        /** @return the SMS that are older than [after], the most recent first. */
+        /**
+         * @param after with the identifier that the message store uses.
+         * @return the SMS that are older than [after], the most recent first.
+         */
         suspend fun messages(
             filter: HistoryFilter,
-            after: HistoryPosition?,
+            after: Position?,
             limit: Int,
         ): List<HistorySms> =
             withContext(Dispatchers.IO) {
-                val conditions =
-                    listOfNotNull(
-                        NOT_DRAFT,
-                        filter.conversationId?.let { "${Sms.THREAD_ID} = $it" },
-                        filter.incoming?.let { "${Sms.TYPE} ${if (it) "=" else "!="} ${Sms.MESSAGE_TYPE_INBOX}" },
-                        filter.status?.let(StoredStatus::selection),
-                        filter.number?.let { "${Sms.THREAD_ID} IN (${conversationsWith(it).joinToString()})" },
-                        filter.since?.let { "${Sms.DATE} >= $it" },
-                        filter.before?.let { "${Sms.DATE} < $it" },
-                        after?.condition(Sms.DATE, Sms._ID),
-                    )
+                val conditions = filter.conditions() + listOfNotNull(after?.condition(Sms.DATE, Sms._ID))
                 readSms(conditions.joinToString(" AND ") { "($it)" }, limit)
+            }
+
+        suspend fun count(filter: HistoryFilter): Int =
+            withContext(Dispatchers.IO) {
+                val selection = filter.conditions().joinToString(" AND ") { "($it)" }
+                resolver.read(Sms.CONTENT_URI, arrayOf(Sms._ID), selection, null).use { it.count }
             }
 
         /** @return the conversations with one person that are older than [after], the most recent first. */
         suspend fun conversations(
-            after: HistoryPosition?,
+            after: Position?,
             limit: Int,
         ): List<Conversation> =
             withContext(Dispatchers.IO) {
@@ -97,25 +85,29 @@ class MessageHistory
                 }
             }
 
+        /** @return how many conversations with one person there are. */
+        suspend fun countConversations(): Int =
+            withContext(Dispatchers.IO) {
+                resolver.readConversations(selection = null) { all ->
+                    all.count { it.messageCount > 0 && !it.conversation.isGroup }
+                }
+            }
+
         /** @return whether it exists and is with one person. */
         suspend fun hasConversation(id: Long): Boolean =
             withContext(Dispatchers.IO) {
                 resolver.readConversations("${Threads._ID} = $id") { all -> all.any { !it.conversation.isGroup } }
             }
 
-        /** The same number can be written in several ways, and each one can have its conversation. */
-        private fun conversationsWith(number: MessageAddress): List<Long> =
-            resolver.readConversations(selection = null) { all ->
-                all
-                    .map { it.conversation }
-                    .filter { conversation ->
-                        val recipient = conversation.recipients.singleOrNull()
-                        // Some senders are a name.
-                        recipient?.value.equals(number.value, ignoreCase = true) ||
-                            recipient?.isSameNumber(number) == true
-                    }.map { it.id }
-                    .toList()
-            }
+        private fun HistoryFilter.conditions(): List<String> =
+            listOfNotNull(
+                NOT_DRAFT,
+                "${Sms.THREAD_ID} = $conversationId",
+                incoming?.let { "${Sms.TYPE} ${if (it) "=" else "!="} ${Sms.MESSAGE_TYPE_INBOX}" },
+                status?.let(StoredStatus::selection),
+                since?.let { "${Sms.DATE} >= $it" },
+                before?.let { "${Sms.DATE} < $it" },
+            )
 
         private suspend fun readSms(
             selection: String,
@@ -141,10 +133,10 @@ class MessageHistory
             }
         }
 
-        private fun HistoryPosition.condition(
+        private fun Position.condition(
             dateColumn: String,
             idColumn: String,
-        ) = "$dateColumn < $date OR ($dateColumn = $date AND $idColumn < $id)"
+        ) = "$dateColumn < $date OR ($dateColumn = $date AND $idColumn < ${id.toLong()})"
 
         private val Conversation.isGroup: Boolean get() = recipients.size > 1
     }

@@ -42,4 +42,4 @@ When the app does not know whether a message was sent:
 
 ## Supersedes / Superseded by
 
-None.
+[ADR 0020](0020-operations-and-bulk-sending.md) changes the statuses and the limit of 1 hour for the messages of the API.

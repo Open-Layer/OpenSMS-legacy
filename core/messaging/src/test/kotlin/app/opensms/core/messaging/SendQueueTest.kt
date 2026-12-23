@@ -45,13 +45,13 @@ class SendQueueTest {
     private val queue = messaging.queue
 
     @Test
-    fun `a message goes from sending to sent and delivered`() =
+    fun `a message goes from submitted to sent and delivered`() =
         runTest {
             val id = enqueue()
 
             assertEquals("hello", transport.sent.single().text)
             assertEquals(0, transport.sent.single().simSlot)
-            assertStatus(id, MessageStatus.SENDING, type = Sms.MESSAGE_TYPE_OUTBOX)
+            assertStatus(id, MessageStatus.SUBMITTED, type = Sms.MESSAGE_TYPE_OUTBOX)
 
             report(id, Outcome.Sent)
             assertStatus(id, MessageStatus.SENT, type = Sms.MESSAGE_TYPE_SENT)
@@ -68,13 +68,53 @@ class SendQueueTest {
             val id = enqueue()
 
             report(id, Outcome.Sent, part = 0, parts = 2)
-            assertStatus(id, MessageStatus.SENDING)
+            assertStatus(id, MessageStatus.SUBMITTED)
             report(id, Outcome.Sent, part = 1, parts = 2)
             assertStatus(id, MessageStatus.SENT)
             report(id, Outcome.Delivered, part = 1, parts = 2)
             assertStatus(id, MessageStatus.SENT)
             report(id, Outcome.Delivered, part = 0, parts = 2)
             assertStatus(id, MessageStatus.DELIVERED)
+        }
+
+    @Test
+    fun `a report can say that the message will not arrive`() =
+        runTest {
+            val id = enqueue()
+
+            report(id, Outcome.Sent)
+            report(id, Outcome.Undelivered)
+
+            assertStatus(id, MessageStatus.UNDELIVERED, FailureReason.NOT_DELIVERED, Sms.MESSAGE_TYPE_SENT)
+            assertEquals(Sms.STATUS_FAILED, row(id).getAsInteger(Sms.STATUS))
+        }
+
+    @Test
+    fun `each attempt is recorded`() =
+        runTest {
+            val id = enqueue()
+            report(id, Outcome.Failed(FailureReason.NO_SERVICE), attempt = 1)
+            now = nextAlarm()!!
+            queue.process()
+            report(id, Outcome.Sent, attempt = 2)
+
+            val attempts = messaging.repositories.operations.attempts(id)
+
+            assertEquals(listOf(1, 2), attempts.map { it.number })
+            assertEquals(listOf(MessageStatus.FAILED, MessageStatus.SENT), attempts.map { it.status })
+            assertEquals(listOf(FailureReason.NO_SERVICE, null), attempts.map { it.failure })
+            assertEquals(listOf(0, 0), attempts.map { it.simSlot })
+        }
+
+    @Test
+    fun `the user decides how many attempts there are`() =
+        runTest {
+            messaging.settings.setAttempts(1)
+            val id = enqueue()
+
+            report(id, Outcome.Failed(FailureReason.NO_SERVICE))
+
+            assertStatus(id, MessageStatus.FAILED, FailureReason.NO_SERVICE)
         }
 
     @Test
@@ -192,7 +232,7 @@ class SendQueueTest {
             messaging.newQueue().process()
 
             assertEquals(1, transport.sent.size)
-            assertStatus(id, MessageStatus.SENDING)
+            assertStatus(id, MessageStatus.PROCESSING, type = Sms.MESSAGE_TYPE_OUTBOX)
         }
 
     @Test
@@ -205,7 +245,7 @@ class SendQueueTest {
 
             report(id, Outcome.Sent, attempt = 1)
 
-            assertStatus(id, MessageStatus.SENDING)
+            assertStatus(id, MessageStatus.SUBMITTED)
         }
 
     @Test
@@ -218,7 +258,7 @@ class SendQueueTest {
             messaging.newQueue().process()
 
             assertEquals(2, transport.sent.size)
-            assertStatus(id, MessageStatus.SENDING)
+            assertStatus(id, MessageStatus.SUBMITTED)
         }
 
     @Test
@@ -286,6 +326,7 @@ class SendQueueTest {
             assertNotNull(nextAlarm())
 
             provider.failQueries = false
+            now = nextAlarm()!!
             queue.process()
 
             assertEquals(2, transport.sent.size)
@@ -335,7 +376,7 @@ class SendQueueTest {
         if (type != null) assertEquals(type, row(id).getAsInteger(Sms.TYPE))
     }
 
-    private suspend fun row(id: String) = rowOf(messages.find(id)!!.smsId)
+    private suspend fun row(id: String) = rowOf(messages.find(id)!!.smsId!!)
 
     private fun rowOf(smsId: Long): ContentValues =
         application.contentResolver.query(Sms.CONTENT_URI, null, "_id = $smsId", null, null)!!.use {

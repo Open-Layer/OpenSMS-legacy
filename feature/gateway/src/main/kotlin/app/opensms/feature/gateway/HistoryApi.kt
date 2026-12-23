@@ -1,17 +1,14 @@
 package app.opensms.feature.gateway
 
-import app.opensms.core.data.HistoryFilter
-import app.opensms.core.data.HistoryPosition
+import app.opensms.core.data.Position
 import app.opensms.core.messaging.ApiHistory
-import app.opensms.core.messaging.ApiMessage
+import app.opensms.core.messaging.ConversationMessage
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.add
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.route
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 import javax.inject.Inject
 
 /** To read all the SMS of the phone, only while the user allows it. The contract is in docs/openapi.yaml. */
@@ -21,67 +18,39 @@ internal class HistoryApi
         private val history: ApiHistory,
         private val settings: GatewaySettings,
     ) {
-        private val allowed: Boolean get() = settings.options.value.history
-
-        /** @return any message, or `null` if it does not exist or the user does not allow to read it. */
-        suspend fun find(id: String): ApiMessage? = if (allowed) history.find(id) else null
-
-        suspend fun messages(call: ApplicationCall) {
-            checkAllowed()
-            val query = HistoryQuery(call.request.queryParameters, HistoryQuery.FILTERS + HistoryQuery.NUMBER)
-            call.respond(messages(query, query.filter()))
+        fun install(route: Route) {
+            route.route("/v1/conversations") {
+                answer(HttpMethod.Get to { conversations(call) })
+                route("{id}/messages") { answer(HttpMethod.Get to { messages(call) }) }
+            }
         }
 
-        suspend fun conversation(call: ApplicationCall) {
+        private suspend fun conversations(call: ApplicationCall) {
             checkAllowed()
-            val query = HistoryQuery(call.request.queryParameters, HistoryQuery.FILTERS)
+            val query = ApiQuery(call.request.queryParameters, ApiQuery.PAGE)
+            val found = history.conversations(query.afterSms, query.limit + 1)
+            val page = JsonPage(query, found, history.countConversations()) { Position(it.date, it.id.toString()) }
+            call.respond(buildJsonObject { page.write(this, "conversations") { it.toJson() } })
+        }
+
+        private suspend fun messages(call: ApplicationCall) {
+            checkAllowed()
+            val query = ApiQuery(call.request.queryParameters, ApiQuery.HISTORY)
             val id =
-                call.parameters["id"]?.toLongOrNull()?.takeIf { history.hasConversation(it) }
+                call.id.toLongOrNull()?.takeIf { history.hasConversation(it) }
                     ?: throw Problem(
                         HttpStatusCode.NotFound,
                         "conversation_not_found",
                         "There is no conversation with this identifier, or it is a group",
                     )
-            call.respond(messages(query, query.filter().copy(conversationId = id)))
+            val filter = query.history(id)
+            val found = history.messages(filter, query.afterSms, query.limit + 1)
+            val page = JsonPage(query, found, history.count(filter), ConversationMessage::position)
+            call.respond(buildJsonObject { page.write(this, "messages") { it.toJson() } })
         }
-
-        suspend fun conversations(call: ApplicationCall) {
-            checkAllowed()
-            val query = HistoryQuery(call.request.queryParameters, HistoryQuery.PAGE)
-            // One more, to know whether there is another page.
-            val found = history.conversations(query.after, query.limit + 1)
-            val page = found.take(query.limit)
-            call.respond(
-                buildJsonObject {
-                    putJsonArray("conversations") { page.forEach { add(it.toJson()) } }
-                    putNext(page.last(found.size) { HistoryPosition(it.date, it.id) })
-                },
-            )
-        }
-
-        private suspend fun messages(
-            query: HistoryQuery,
-            filter: HistoryFilter,
-        ): JsonObject {
-            val found = history.messages(filter, query.after, query.limit + 1)
-            val page = found.take(query.limit)
-            return buildJsonObject {
-                putJsonArray("messages") { page.forEach { add(it.toJson()) } }
-                putNext(page.last(found.size) { it.position })
-            }
-        }
-
-        /** @return where the next page starts, or `null` if this is the last one. */
-        private fun <T> List<T>.last(
-            found: Int,
-            position: (T) -> HistoryPosition,
-        ): HistoryPosition? = lastOrNull()?.takeIf { found > size }?.let(position)
-
-        private fun JsonObjectBuilder.putNext(position: HistoryPosition?) =
-            put("nextCursor", position?.let(HistoryQuery::cursor))
 
         private fun checkAllowed() {
-            if (!allowed) {
+            if (!settings.options.value.history) {
                 throw Problem(
                     HttpStatusCode.Forbidden,
                     "history_not_allowed",

@@ -11,9 +11,16 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.opensms.BuildConfig
-import app.opensms.feature.gateway.ActivityScreen
+import app.opensms.core.model.MessageStatus
+import app.opensms.feature.gateway.DashboardLinks
+import app.opensms.feature.gateway.DashboardScreen
+import app.opensms.feature.gateway.EventsScreen
 import app.opensms.feature.gateway.GatewayScreen
 import app.opensms.feature.gateway.GatewaySetting
+import app.opensms.feature.gateway.MessageScreen
+import app.opensms.feature.gateway.MessagesScreen
+import app.opensms.feature.gateway.OperationScreen
+import app.opensms.feature.gateway.OperationsScreen
 import app.opensms.feature.gateway.ResumeGateway
 import app.opensms.feature.messaging.ConversationScreen
 import app.opensms.feature.messaging.ConversationsScreen
@@ -85,13 +92,24 @@ internal fun OpenSmsNavigation(
 }
 
 private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) {
-    entry<Gateway> {
-        GatewayScreen(
-            onActivity = { backStack.open(GatewayActivity) },
-            onBack = backStack::close,
-        )
-    }
-    entry<GatewayActivity> { ActivityScreen(onBack = backStack::close) }
+    val links =
+        object : DashboardLinks {
+            override fun openSettings() = backStack.open(GatewaySettings)
+
+            override fun openOperations() = backStack.open(Operations)
+
+            override fun openMessages(status: MessageStatus?) = backStack.open(ApiMessages(status))
+
+            override fun openEvents() = backStack.open(Events)
+        }
+    val openMessage = { id: String -> backStack.open(ApiMessage(id)) }
+    entry<Gateway> { DashboardScreen(links, onBack = backStack::close) }
+    entry<GatewaySettings> { GatewayScreen(onBack = backStack::close) }
+    entry<Operations> { OperationsScreen(onOpen = { backStack.open(Operation(it)) }, onBack = backStack::close) }
+    entry<Operation> { OperationScreen(it.id, onMessage = openMessage, onBack = backStack::close) }
+    entry<ApiMessages> { MessagesScreen(it.status, onOpen = openMessage, onBack = backStack::close) }
+    entry<ApiMessage> { MessageScreen(it.id, onBack = backStack::close) }
+    entry<Events> { EventsScreen(onOpen = openMessage, onBack = backStack::close) }
 }
 
 /** Goes back to the conversation if it is already open, so that what the user was writing in it is still there. */
