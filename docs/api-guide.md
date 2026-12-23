@@ -56,6 +56,7 @@ curl "$OPENSMS_URL/v1/messages" \
 | `message` | The text. A long one uses several SMS, and the carrier charges each one. |
 | `slot` | Optional. The slot of the SIM, from 0. Without it, the SIMs take turns. |
 | `reference` | Optional. What your system uses to find the operation later. |
+| `callbackUrl` | Optional. Where to receive the events of these messages. See [Receive events](#receive-events). |
 
 The phone stores the request and answers `202`:
 
@@ -131,6 +132,85 @@ curl "$OPENSMS_URL/v1/operations/op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b" \
 Android does not say that the SIM has no credit. The messages usually end as `FAILED` with `unspecified`, but some carriers accept them and never deliver them. After 3 failures in a row, OpenSMS stops using that SIM and shows a notification. Check the credit, and touch **Use it again** on the phone. The messages that failed are not sent again by themselves: retry them.
 
 The phone shows the same in **Settings > Local network API**: the totals, the operations, the messages, and the events and errors. It keeps them for 30 days, which you can change in **API settings > Keep the activity**.
+
+## Receive events
+
+Your system can find out what happens to each message without asking. The phone calls an address of your system, which is a webhook.
+
+1. In **API settings > Webhooks**, touch **Add a webhook** and write the address of your system.
+2. Choose which notices it receives, and whether it is for all the messages or only for the requests that ask for it.
+3. Copy the secret. The phone shows it only once.
+
+The address must use `https://` with a valid certificate. In your local network, or in a VPN that you allowed, it can also use `http://`. Only the phone can add addresses, so that nobody with an API key can send your data to another place.
+
+| Event | When |
+|---|---|
+| `message.submitted` | Android has the message. |
+| `message.sent` | The network accepted it. |
+| `message.delivered` | The other phone has it. |
+| `message.undelivered` | The network could not deliver it. |
+| `message.failed` | It was not sent, or the result is unknown. |
+| `message.rejected` | The number is not valid or is not allowed. |
+| `message.canceled` | It was canceled before it was sent. |
+| `operation.completed` | All the messages of a request have a result. It has the totals in `stats`. |
+
+```json
+{
+  "event": "message.delivered",
+  "eventId": "evt_019be2a14b6a7c1f8d2e3f4a5b6c7d8e",
+  "operationId": "op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b",
+  "messageId": "msg_019be2a0f8c17a5b9c8d7e6f5a4b3c2d",
+  "to": "+15555550100",
+  "slot": 0,
+  "status": "DELIVERED",
+  "errorCode": null,
+  "reference": "order-1024",
+  "timestamp": "2026-01-31T18:00:08.000Z"
+}
+```
+
+- Answer with a status from `200` to `299` in less than 10 seconds, and do the slow work later.
+- If your system does not answer, the phone tries again for 24 hours. In **Webhooks > See the notices**, the phone shows what each system received in the last 7 days.
+- An event can arrive more than once: ignore an `eventId` that you already have. They can also arrive in another order: `timestamp` says when each one happened.
+- The events never have the text of the message.
+
+### Choose the address in each request
+
+Send `callbackUrl` to receive the events of one request in its own address. It must be one of the addresses of the phone, or something inside it. For example, with the webhook `https://example.com/sms`:
+
+```json
+{
+  "to": "+15555550100",
+  "message": "Your order is ready",
+  "callbackUrl": "https://example.com/sms/orders?id=1024"
+}
+```
+
+That webhook receives these events there, and not also in its own address. If the address is not in the phone, the answer is `422` with `callback_not_allowed`.
+
+### Check that an event comes from your phone
+
+Anyone who knows your address could send false events. The phone signs each one as [Standard Webhooks](https://www.standardwebhooks.com) says, which has libraries for many languages. This example in Python does not need any:
+
+```python
+import base64
+import hashlib
+import hmac
+import time
+
+
+def is_valid(secret, headers, body):
+    """`body` is what arrived, in bytes, before reading it as JSON."""
+    sent = headers["webhook-timestamp"]
+    if abs(time.time() - int(sent)) > 300:
+        return False
+    key = base64.b64decode(secret.removeprefix("whsec_"))
+    content = f"{headers['webhook-id']}.{sent}.".encode() + body
+    expected = "v1," + base64.b64encode(hmac.new(key, content, hashlib.sha256).digest()).decode()
+    return hmac.compare_digest(expected, headers["webhook-signature"])
+```
+
+If the secret leaks, touch **New secret** on the phone and change it in your system.
 
 ## SIMs
 
@@ -236,6 +316,7 @@ They have the format of [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Use 
 | 409 | `not_cancelable`, `not_retryable` | Read the message again: its status changed. |
 | 413 | `request_too_large` | Divide the list. A request can have 1 MiB, about 60,000 numbers. |
 | 422 | `invalid_recipient`, `invalid_message`, `message_too_long` and others | Correct the request. |
+| 422 | `callback_not_allowed` | Add the address to the webhooks of the phone. |
 | 429 | `too_many_requests`, `too_many_failed_attempts` | Wait for the seconds of `Retry-After`. |
 | 503 | `phone_not_ready` | Repeat the request with the same key. OpenSMS must be the default messaging app. |
 

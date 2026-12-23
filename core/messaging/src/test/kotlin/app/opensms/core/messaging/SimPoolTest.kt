@@ -304,7 +304,7 @@ class SimPoolTest {
     private fun request(
         to: List<String>,
         slot: Int?,
-    ) = SendRequest(to, "hello", slot, reference = null, ApiClient("192.168.1.20", "key_1"), key = null)
+    ) = SendRequest(to, "hello", SendOptions(slot), ApiClient("192.168.1.20", "key_1"))
 
     private suspend fun messages(operation: Operation) =
         operations

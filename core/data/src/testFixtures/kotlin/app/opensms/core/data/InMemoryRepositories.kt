@@ -15,7 +15,9 @@ class InMemoryRepositories(
             .addAutoMigrationSpec(MoveSettings(context))
             .build()
 
-    val operations = Operations(database.operations())
+    val webhooks = WebhookStore(database.webhooks())
+    val outbox = WebhookOutbox(database.deliveries(), database.webhooks())
+    val operations = Operations(database.operations(), webhooks)
     val outgoing = OutgoingRepository(database.messages(), database.operations(), SmsStore(context))
     val messages = MessageRepository(context, outgoing)
     val history = MessageHistory(context, database.messages())
@@ -23,5 +25,5 @@ class InMemoryRepositories(
     val sims = SimStore(database.sims())
     val keys = ApiKeyStore(database.keys())
     val audit = AuditLog(database.audit())
-    val retention = Retention(settings, database.operations(), database.keys(), database.audit())
+    val retention = Retention(settings, database.operations(), database.keys(), database.audit(), database.deliveries())
 }

@@ -15,9 +15,11 @@ internal fun SendRequest.contentHash(): String? {
     if (key == null) return null
     val mac = Mac.getInstance(HMAC).apply { init(SecretKeySpec(key.encodeToByteArray(), HMAC)) }
     // With its length, a field cannot be confused with the next one.
-    (listOf(simSlot?.toString(), reference, text) + recipients).forEach {
+    (listOf(options.simSlot?.toString(), options.reference, text) + recipients).forEach {
         mac.update("${it?.length}:${it.orEmpty()}".encodeToByteArray())
     }
+    // The other fields start with their length. Without this one, the hash is the same as in the previous versions.
+    options.callbackUrl?.let { mac.update("callbackUrl:$it".encodeToByteArray()) }
     return mac.doFinal().toHex()
 }
 

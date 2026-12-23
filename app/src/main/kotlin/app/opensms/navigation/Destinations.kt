@@ -81,6 +81,20 @@ data object ApiKeys : NavKey
 @Serializable
 data object SecurityLog : NavKey
 
+/** The systems that know what happens to the messages. */
+@Serializable
+data object Webhooks : NavKey
+
+/** @property id the one to change, or `null` for a new one. */
+@Serializable
+data class Webhook(
+    val id: String? = null,
+) : NavKey
+
+/** What the systems of the user received. */
+@Serializable
+data object Deliveries : NavKey
+
 /** What happened to the messages of the API. */
 @Serializable
 data object Events : NavKey

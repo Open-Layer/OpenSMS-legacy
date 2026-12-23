@@ -24,4 +24,11 @@ enum class AuditAction {
     /** The user let the clients use the API through a VPN. */
     VPN_ON,
     VPN_OFF,
+
+    /** Another system can know what happens to the messages. */
+    WEBHOOK_CREATED,
+
+    /** Its address, its events, its secret, or whether it works. */
+    WEBHOOK_CHANGED,
+    WEBHOOK_DELETED,
 }

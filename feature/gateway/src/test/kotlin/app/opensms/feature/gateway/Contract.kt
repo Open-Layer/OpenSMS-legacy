@@ -75,6 +75,23 @@ class Contract {
         checkValue(name, content.asMap().map("schema"), Yaml().load(answer.body))
     }
 
+    /** Fails if the body of a webhook is not as the document says. */
+    fun checkEvent(
+        name: String,
+        body: String,
+    ) {
+        val content =
+            document
+                .map("webhooks")
+                .map(name)
+                .map("post")
+                .map("requestBody")
+                .map("content")
+        checkValue(name, content.map("application/json").map("schema"), Yaml().load(body))
+    }
+
+    val webhooks: Set<String> = document.map("webhooks").keys
+
     private fun checkValue(
         name: String,
         reference: Map<String, Any?>,

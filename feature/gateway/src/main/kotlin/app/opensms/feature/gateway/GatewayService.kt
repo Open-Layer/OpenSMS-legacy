@@ -40,6 +40,9 @@ internal class GatewayService : Service() {
     @Inject
     lateinit var sims: SimPool
 
+    @Inject
+    lateinit var webhooks: WebhookSender
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val notifications by lazy { GatewayNotifications(this) }
     private var job: Job? = null
@@ -73,6 +76,7 @@ internal class GatewayService : Service() {
                         launch { paused().collect(notifications::showPaused) },
                         // Also without a network, because the messages were already accepted.
                         launch(Dispatchers.Default) { messages.serve() },
+                        launch(Dispatchers.Default) { webhooks.run() },
                     )
                 withContext(Dispatchers.Default) { gateway.run() }
                 others.forEach { it.cancel() }

@@ -2,12 +2,12 @@
 
 Open-source messaging app for Android that also works as an SMS and MMS gateway for your local network.
 
-> **Status:** in development. SMS and the API to send and read them work in development builds. There is no version to install yet, and MMS and webhooks are missing.
+> **Status:** in development. SMS and the API to send and read them work in development builds. There is no version to install yet, and MMS and the replies through webhooks are missing.
 
 ## What v1 will include
 
 - **Messaging app:** SMS, MMS and group conversations, dual SIM, search, number blocking and quick replies. It replaces the default messaging app.
-- **Optional gateway:** a REST API that runs on the phone, so your own systems can send messages, check their status and receive replies through webhooks. It is disabled by default.
+- **Optional gateway:** a REST API that runs on the phone, so your own systems can send messages and find out what happens to each one, by asking or through webhooks. It is disabled by default.
 - **No servers in between:** no accounts, no telemetry and no relay server.
 
 ## Use the API

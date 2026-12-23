@@ -12,6 +12,7 @@ internal class TestGateway(
     val messaging = FakeMessaging(application, clock = clock)
     val repositories = messaging.repositories
     val keys = ApiKeys(repositories.keys, repositories.audit, clock)
+    val webhooks = Webhooks(repositories.webhooks, TestBox, repositories.audit, clock)
     val settings = newSettings()
     val api =
         GatewayApi(
@@ -25,4 +26,11 @@ internal class TestGateway(
     fun newSettings() = GatewaySettings(application, repositories.settings, repositories.audit, clock)
 
     fun createKey(name: String? = "Test"): String = runBlocking { keys.create(name) }
+}
+
+/** The tests do not have the Keystore of Android. */
+internal object TestBox : SecretBox {
+    override fun close(secret: String): String = secret.reversed()
+
+    override fun open(box: String): String? = box.reversed().takeIf { it.startsWith("whsec_") }
 }

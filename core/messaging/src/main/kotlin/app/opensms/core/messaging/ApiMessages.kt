@@ -23,20 +23,30 @@ class ApiClient(
 )
 
 /**
+ * What a client can choose, or not, when it sends messages.
+ *
+ * @property simSlot `null` so that OpenSMS chooses the SIM.
+ * @property reference what the client uses to recognize the request.
+ * @property callbackUrl where the client wants to receive the events of its messages.
+ */
+class SendOptions(
+    val simSlot: Int? = null,
+    val reference: String? = null,
+    val callbackUrl: String? = null,
+)
+
+/**
  * What a client of the API wants to send.
  *
  * It is not a data class on purpose: a generated `toString` would expose the text in logs.
  *
  * @property recipients the numbers, as the client wrote them.
- * @property simSlot `null` so that OpenSMS chooses the SIM.
- * @property reference what the client uses to recognize it.
  * @property key two requests with the same one are the same request.
  */
 class SendRequest(
     val recipients: List<String>,
     val text: String,
-    val simSlot: Int? = null,
-    val reference: String? = null,
+    val options: SendOptions,
     val client: ApiClient,
     val key: String? = null,
 )
@@ -56,6 +66,9 @@ sealed interface SendResult {
 
         /** The user does not let the API use that SIM. */
         SIM_DISABLED,
+
+        /** The user did not authorize the address for the events. */
+        CALLBACK_NOT_ALLOWED,
 
         /** The text does not fit in one message. */
         TOO_MANY_PARTS,
@@ -143,12 +156,16 @@ class ApiMessages
 
         private suspend fun accept(request: SendRequest): SendResult {
             val segments = sender.countParts(request.text)
-            val country = sender.country(request.simSlot)
+            val country = sender.country(request.options.simSlot)
             val recipients = request.recipients.map { numbers.check(it, country) }.distinctBy { it.number }
-            val simProblem = request.simSlot?.let { slot -> problem(sims().find { it.slot == slot }) }
+            val simProblem = request.options.simSlot?.let { slot -> problem(sims().find { it.slot == slot }) }
             return when {
                 simProblem != null -> {
                     simProblem
+                }
+
+                request.options.callbackUrl?.let { operations.allowsCallback(it) } == false -> {
+                    SendResult.Rejected.CALLBACK_NOT_ALLOWED
                 }
 
                 segments > MAX_PARTS -> {
@@ -182,12 +199,13 @@ class ApiMessages
                 OperationRecord(
                     id = Identifier.OPERATION.create(),
                     text = request.text,
-                    reference = request.reference,
-                    simSlot = request.simSlot,
+                    reference = request.options.reference,
+                    simSlot = request.options.simSlot,
                     client = request.client.address,
                     apiKeyId = request.client.keyId,
                     keyHash = request.keyHash(),
                     contentHash = request.contentHash(),
+                    callbackUrl = request.options.callbackUrl,
                     createdAt = clock.millis(),
                 )
             val bulk = recipients.count { it.problem == null } > 1
@@ -197,7 +215,7 @@ class ApiMessages
                         id = Identifier.MESSAGE.create(),
                         operationId = operation.id,
                         number = it.number,
-                        requestedSlot = request.simSlot,
+                        requestedSlot = request.options.simSlot,
                         status = if (it.problem == null) MessageStatus.QUEUED else MessageStatus.REJECTED,
                         failure = it.problem,
                         segments = segments,

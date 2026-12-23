@@ -11,6 +11,8 @@ enum class Identifier(
     MESSAGE("msg_"),
     ATTEMPT("att_"),
     KEY("key_"),
+    EVENT("evt_"),
+    WEBHOOK("whk_"),
     ;
 
     @OptIn(ExperimentalUuidApi::class) // It only creates an identifier, so a change in the library is not a risk.

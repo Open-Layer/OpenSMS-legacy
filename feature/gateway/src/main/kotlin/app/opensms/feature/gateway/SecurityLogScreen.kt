@@ -42,6 +42,7 @@ private fun AuditRecord.summary(): String {
 }
 
 @StringRes
+@Suppress("CyclomaticComplexMethod") // It is only a list.
 private fun AuditAction.title(): Int =
     when (this) {
         AuditAction.API_ON -> R.string.gateway_log_api_on
@@ -56,4 +57,7 @@ private fun AuditAction.title(): Int =
         AuditAction.SPECIAL_NUMBERS_OFF -> R.string.gateway_log_special_off
         AuditAction.VPN_ON -> R.string.gateway_log_vpn_on
         AuditAction.VPN_OFF -> R.string.gateway_log_vpn_off
+        AuditAction.WEBHOOK_CREATED -> R.string.gateway_log_webhook_created
+        AuditAction.WEBHOOK_CHANGED -> R.string.gateway_log_webhook_changed
+        AuditAction.WEBHOOK_DELETED -> R.string.gateway_log_webhook_deleted
     }

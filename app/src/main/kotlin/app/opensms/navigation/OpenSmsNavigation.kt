@@ -14,6 +14,7 @@ import app.opensms.BuildConfig
 import app.opensms.core.model.MessageStatus
 import app.opensms.feature.gateway.DashboardLinks
 import app.opensms.feature.gateway.DashboardScreen
+import app.opensms.feature.gateway.DeliveriesScreen
 import app.opensms.feature.gateway.EventsScreen
 import app.opensms.feature.gateway.GatewayScreen
 import app.opensms.feature.gateway.GatewaySetting
@@ -25,6 +26,8 @@ import app.opensms.feature.gateway.OperationsScreen
 import app.opensms.feature.gateway.ResumeGateway
 import app.opensms.feature.gateway.SecurityLogScreen
 import app.opensms.feature.gateway.SimsScreen
+import app.opensms.feature.gateway.WebhookScreen
+import app.opensms.feature.gateway.WebhooksScreen
 import app.opensms.feature.messaging.ConversationScreen
 import app.opensms.feature.messaging.ConversationsScreen
 import app.opensms.feature.messaging.NewMessageScreen
@@ -113,11 +116,21 @@ private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) 
         GatewayScreen(
             onKeys = { backStack.open(ApiKeys) },
             onLog = { backStack.open(SecurityLog) },
+            onWebhooks = { backStack.open(Webhooks) },
             onBack = backStack::close,
         )
     }
     entry<ApiKeys> { KeysScreen(onBack = backStack::close) }
     entry<SecurityLog> { SecurityLogScreen(onBack = backStack::close) }
+    entry<Webhooks> {
+        WebhooksScreen(
+            onEdit = { backStack.open(Webhook(it)) },
+            onLog = { backStack.open(Deliveries) },
+            onBack = backStack::close,
+        )
+    }
+    entry<Webhook> { WebhookScreen(it.id, onBack = backStack::close) }
+    entry<Deliveries> { DeliveriesScreen(onBack = backStack::close) }
     entry<Operations> { OperationsScreen(onOpen = { backStack.open(Operation(it)) }, onBack = backStack::close) }
     entry<Operation> { OperationScreen(it.id, onMessage = openMessage, onBack = backStack::close) }
     entry<ApiMessages> { MessagesScreen(it.status, onOpen = openMessage, onBack = backStack::close) }

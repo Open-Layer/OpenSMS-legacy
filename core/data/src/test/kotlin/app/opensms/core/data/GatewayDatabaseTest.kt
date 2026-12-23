@@ -71,7 +71,7 @@ class GatewayDatabaseTest {
                 assertEquals(MessageStatus.QUEUED to FailureReason.NO_SERVICE, phone.status to phone.failure)
                 assertNull(phone.operationId)
 
-                val all = Operations(operations)
+                val all = Operations(operations, WebhookStore(webhooks()))
                 assertEquals(3, all.count(OperationFilter()))
                 val operation = checkNotNull(all.withKey("key"))
                 assertEquals("op_sent" to OperationStatus.COMPLETED, operation.run { record.id to stats.toStatus() })
@@ -156,11 +156,28 @@ class GatewayDatabaseTest {
             database.close()
         }
 
+    @Test
+    fun `the operations are still there after adding the webhooks`() =
+        runTest {
+            create(version = 5) {
+                execSQL("INSERT INTO operations (id, text, client, createdAt) VALUES ('op', 'hello', 'x', 1)")
+                execSQL("INSERT INTO api_keys (id, hash, createdAt) VALUES ('key', 'abc=', 1)")
+            }
+
+            val database = DatabaseModule.open(application, NAME)
+
+            val operation = checkNotNull(database.operations().find("op"))
+            assertEquals(listOf("hello", null, null), operation.run { listOf(text, callbackUrl, completedAt) })
+            assertEquals("key", database.keys().withHash("abc=")?.id)
+            assertEquals(emptyList<WebhookRecord>(), database.webhooks().all().first())
+            database.close()
+        }
+
     private fun file(name: String) = application.getSharedPreferences(name, Context.MODE_PRIVATE)
 
-    private suspend fun open(block: suspend (MessageDao, OperationDao) -> Unit) {
+    private suspend fun open(block: suspend GatewayDatabase.(MessageDao, OperationDao) -> Unit) {
         val database = DatabaseModule.open(application, NAME)
-        block(database.messages(), database.operations())
+        database.block(database.messages(), database.operations())
         database.close()
     }
 

@@ -172,6 +172,53 @@
     <string name="gateway_log_special_off">Se prohibieron los números cortos y especiales</string>
     <string name="gateway_log_vpn_on">Se permitieron las conexiones por VPN</string>
     <string name="gateway_log_vpn_off">Se prohibieron las conexiones por VPN</string>
+    <string name="gateway_log_webhook_created">Se creó un webhook</string>
+    <string name="gateway_log_webhook_changed">Se cambió un webhook</string>
+    <string name="gateway_log_webhook_deleted">Se eliminó un webhook</string>
+    <string name="gateway_notices">Avisos a tus sistemas</string>
+    <string name="gateway_webhooks">Webhooks</string>
+    <string name="gateway_webhooks_detail">Tus sistemas se enteran de lo que pasa con cada mensaje, sin preguntar</string>
+    <string name="gateway_webhooks_explanation">OpenSMS llama a estas direcciones cuando cambia un mensaje de la API. Funciona mientras la API está activada.</string>
+    <string name="gateway_webhook_create">Añadir un webhook</string>
+    <string name="gateway_webhook_edit">Editar</string>
+    <string name="gateway_webhook_delete">Eliminar</string>
+    <string name="gateway_webhook_delete_title">¿Eliminar el webhook de %1$s?</string>
+    <string name="gateway_webhook_delete_detail">Este sistema no se enterará de nada más. Los avisos que están esperando se pierden.</string>
+    <string name="gateway_webhook_receives">Recibe</string>
+    <string name="gateway_webhook_always">Todos los mensajes</string>
+    <string name="gateway_webhook_requested">Solo las solicitudes que lo piden</string>
+    <string name="gateway_webhook_events">Avisos</string>
+    <string name="gateway_webhook_events_count">%1$d de %2$d</string>
+    <string name="gateway_webhook_last">Último aviso</string>
+    <string name="gateway_webhook_enabled">Usar este webhook</string>
+    <string name="gateway_webhook_enabled_detail">Mientras está desactivado, este sistema no se entera de nada</string>
+    <string name="gateway_webhook_privacy">OpenSMS enviará a esta dirección el número de teléfono y el estado de cada mensaje, y tu referencia. Nunca envía el texto.</string>
+    <string name="gateway_webhook_url_detail">Usa https://, o http:// si está en tu red local</string>
+    <string name="gateway_webhook_url_invalid">Escribe la dirección completa, como https://example.com/sms</string>
+    <string name="gateway_webhook_url_not_local">Esta dirección no está en una red local, así que necesita https://</string>
+    <string name="gateway_webhook_all">Todos los mensajes de la API</string>
+    <string name="gateway_webhook_all_detail">Si está desactivado, solo los de las solicitudes que tienen esta dirección en «callbackUrl»</string>
+    <string name="gateway_webhook_no_events">Elige al menos un aviso.</string>
+    <string name="gateway_event_failed">Fallido o con resultado desconocido</string>
+    <string name="gateway_event_completed">Terminó toda la solicitud</string>
+    <string name="gateway_secret">Secreto del webhook</string>
+    <string name="gateway_secret_copy">Copia el secreto</string>
+    <string name="gateway_secret_copy_detail">Con él, tu sistema puede comprobar que un aviso viene de este teléfono. No podrás verlo otra vez.</string>
+    <string name="gateway_secret_new">Nuevo secreto</string>
+    <string name="gateway_secret_new_title">¿Nuevo secreto para %1$s?</string>
+    <string name="gateway_secret_new_detail">OpenSMS dejará de usar el actual ahora. Tendrás que cambiarlo en tu sistema.</string>
+    <string name="gateway_deliveries">Registro de avisos</string>
+    <string name="gateway_deliveries_open">Ver los avisos</string>
+    <string name="gateway_deliveries_detail">Lo que recibió cada sistema en los últimos 7 días. Si un aviso no llega, OpenSMS lo intenta de nuevo durante un día.</string>
+    <string name="gateway_delivery_waiting">En espera</string>
+    <string name="gateway_delivery_failed">No recibido</string>
+    <string name="gateway_delivery_received">Recibido</string>
+    <string name="gateway_problem_connection">El teléfono no se pudo conectar</string>
+    <string name="gateway_problem_timeout">El sistema no respondió a tiempo</string>
+    <string name="gateway_problem_certificate">El certificado del sistema no es válido</string>
+    <string name="gateway_problem_not_local">La dirección no está en una red local, así que necesita https://</string>
+    <string name="gateway_problem_rejected">El sistema respondió con el código %1$d</string>
+    <string name="gateway_problem_secret">El secreto se perdió. Crea uno nuevo</string>
     <string name="gateway_data">Datos</string>
     <string name="gateway_retention">Conservar la actividad</string>
     <string name="gateway_retention_days">Días para conservar la actividad</string>
@@ -209,5 +256,20 @@
         <item quantity="one">%d día. Después, OpenSMS borra las operaciones y los registros. Tus conversaciones se quedan</item>
         <item quantity="many">%d de días. Después, OpenSMS borra las operaciones y los registros. Tus conversaciones se quedan</item>
         <item quantity="other">%d días. Después, OpenSMS borra las operaciones y los registros. Tus conversaciones se quedan</item>
+    </plurals>
+    <plurals name="gateway_webhook_waiting">
+        <item quantity="one">%1$d aviso está esperando</item>
+        <item quantity="many">%1$d avisos están esperando</item>
+        <item quantity="other">%1$d avisos están esperando</item>
+    </plurals>
+    <plurals name="gateway_webhook_failed">
+        <item quantity="one">%1$d aviso no llegó en los últimos 7 días</item>
+        <item quantity="many">%1$d avisos no llegaron en los últimos 7 días</item>
+        <item quantity="other">%1$d avisos no llegaron en los últimos 7 días</item>
+    </plurals>
+    <plurals name="gateway_delivery_attempts">
+        <item quantity="one">%1$d intento</item>
+        <item quantity="many">%1$d intentos</item>
+        <item quantity="other">%1$d intentos</item>
     </plurals>
 </resources>

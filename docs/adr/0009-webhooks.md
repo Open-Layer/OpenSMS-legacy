@@ -39,4 +39,4 @@ Systems need to know when a message changes status or a reply arrives. Incoming 
 
 ## Supersedes / Superseded by
 
-None.
+[ADR 0023](0023-webhooks-of-the-messages.md) changes the events of the messages that the API sends, and lets a request choose the address. What this document says about incoming messages still applies.

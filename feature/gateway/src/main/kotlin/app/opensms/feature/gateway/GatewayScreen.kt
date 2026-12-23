@@ -47,6 +47,7 @@ fun ResumeGateway() {
 fun GatewayScreen(
     onKeys: () -> Unit,
     onLog: () -> Unit,
+    onWebhooks: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -72,6 +73,7 @@ fun GatewayScreen(
         onSpecialNumbers = sendingModel::allowSpecialNumbers,
         onKeys = onKeys,
         onLog = onLog,
+        onWebhooks = onWebhooks,
         onBack = onBack,
         modifier = modifier,
     )
@@ -184,6 +186,7 @@ private fun GatewayLayout(
     onSpecialNumbers: (Boolean) -> Unit,
     onKeys: () -> Unit,
     onLog: () -> Unit,
+    onWebhooks: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -199,6 +202,12 @@ private fun GatewayLayout(
             if (options.enabled) Status(status)
             Security(options, keys ?: 0, actions, onOpen, onKeys, onLog)
             Sending(sending, specialNumbers, onOpen, onSpecialNumbers)
+            Section(stringResource(R.string.gateway_notices))
+            Option(
+                title = stringResource(R.string.gateway_webhooks),
+                detail = stringResource(R.string.gateway_webhooks_detail),
+                onClick = onWebhooks,
+            )
             Connection(options, actions, onPort = { onOpen(GatewayDialog.PORT) })
             Section(stringResource(R.string.gateway_data))
             val days = retention ?: Retention.DEFAULT
@@ -376,6 +385,7 @@ private fun GatewayScreenPreview() {
             onSpecialNumbers = {},
             onKeys = {},
             onLog = {},
+            onWebhooks = {},
             onBack = {},
         )
     }

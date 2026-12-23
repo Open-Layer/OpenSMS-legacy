@@ -444,5 +444,6 @@ class ApiMessagesTest {
         reference: String? = null,
         client: String = "192.168.1.20",
         key: String? = null,
-    ) = SendRequest(to, text, slot, reference, ApiClient(client, "key_1"), key)
+        callbackUrl: String? = null,
+    ) = SendRequest(to, text, SendOptions(slot, reference, callbackUrl), ApiClient(client, "key_1"), key)
 }

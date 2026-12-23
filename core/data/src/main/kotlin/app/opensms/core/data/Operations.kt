@@ -20,6 +20,8 @@ import javax.inject.Inject
  * @property apiKeyId the key that it used. The first versions had only one.
  * @property keyHash hash of the `Idempotency-Key`, while it is valid.
  * @property contentHash what the client asked for, to know if another request with the same key is the same.
+ * @property callbackUrl where the client wants to receive the events of its messages.
+ * @property completedAt when all its messages had a result, if the webhooks already know it.
  */
 @Entity(tableName = "operations", indices = [Index("keyHash", unique = true), Index("createdAt", "id")])
 data class OperationRecord(
@@ -31,6 +33,8 @@ data class OperationRecord(
     val apiKeyId: String? = null,
     val keyHash: String? = null,
     val contentHash: String? = null,
+    val callbackUrl: String? = null,
+    val completedAt: Long? = null,
     val createdAt: Long,
 ) {
     /** Without the text, so that an accidental log does not expose it. */
@@ -95,6 +99,7 @@ class Operations
     @Inject
     internal constructor(
         private val dao: OperationDao,
+        private val webhooks: WebhookStore,
     ) {
         /** It emits again after each change. */
         val changes: Flow<Unit> get() = dao.changes().map { }
@@ -149,6 +154,9 @@ class Operations
         ): Flow<List<MessageEvent>> = dao.events(onlyErrors, limit)
 
         suspend fun attempts(messageId: String): List<AttemptRecord> = dao.attempts(messageId)
+
+        /** @return whether the user authorized this address, so a request can receive its events there. */
+        suspend fun allowsCallback(url: String): Boolean = webhooks.allows(url)
 
         /** After one day, a request with the same `Idempotency-Key` is a new one. */
         suspend fun forgetKeys(now: Long) = dao.forgetKeys(now - KEY_AGE)
