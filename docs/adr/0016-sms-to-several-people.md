@@ -1,6 +1,6 @@
 # 0016 — SMS to several people from the app
 
-- Status: Accepted
+- Status: Accepted, partly superseded by [ADR 0019](0019-no-sending-limits.md)
 - Date: 2026-12-22
 - Related issue: [#4](https://github.com/Open-Layer/OpenSMS/issues/4)
 
@@ -27,5 +27,7 @@ After using the first version, the maintainer asked for a screen where the user 
 - When groups exist, the screen will have to distinguish between a group and separate messages.
 
 ## Supersedes / Superseded by
+
+[ADR 0019](0019-no-sending-limits.md) removes the limit of 10 people.
 
 Clarifies [ADR 0001](0001-product-scope-v1.md): writing to a few people from the app is not bulk sending.

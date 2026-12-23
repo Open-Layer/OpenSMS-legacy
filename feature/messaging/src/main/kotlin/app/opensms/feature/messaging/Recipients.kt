@@ -16,15 +16,13 @@ internal class Recipients(
     var all: List<ContactNumber> by mutableStateOf(emptyList())
         private set
 
-    val full: Boolean get() = all.size >= MAX
-
     init {
         initial.forEach(::add)
     }
 
     /** The same person never receives the message twice. */
     fun add(recipient: ContactNumber) {
-        if (!full && all.none { it.number.isSameNumber(recipient.number) }) all = all + recipient
+        if (all.none { it.number.isSameNumber(recipient.number) }) all = all + recipient
     }
 
     /** The name of a number that the user wrote is known a moment later. */
@@ -45,9 +43,6 @@ internal class Recipients(
     }
 
     companion object {
-        /** It is for writing to some people, not for sending in bulk. */
-        const val MAX = 10
-
         val Saver: Saver<Recipients, Any> =
             listSaver(
                 save = { recipients -> recipients.all.flatMap { listOf(it.name, it.number.value) } },

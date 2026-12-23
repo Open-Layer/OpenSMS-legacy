@@ -120,19 +120,11 @@ The messages go from the newest to the oldest. If `nextCursor` is not `null`, th
 
 `GET /v1/conversations` lists the conversations, and `GET /v1/conversations/{id}/messages` reads one of them. The groups and the MMS are not included.
 
-## Limits
+## How much you can send
 
-They protect your credit if someone gets the token. You can change them in **Sending limits**, on the phone.
+OpenSMS has no limit of messages, so protect the token: anyone who has it can spend all the balance of your SIM. If someone else could have read it, replace it on the phone.
 
-| Limit | Default |
-|---|---|
-| Each SIM, in 30 minutes | 25 SMS |
-| Each SIM, in 24 hours | 200 SMS |
-| Each person, in 10 minutes | 5 SMS |
-
-When a message does not fit, the answer is `429` and the header `Retry-After` says how many seconds to wait. The messages that you write on the phone also count for their SIM.
-
-The API is not for bulk messages. Carriers can block a line that sends the same text to many people, and many countries require the consent of each person.
+Carriers can block a line that sends the same text to many people, and many countries require the consent of each person. Leave some seconds between messages, and check your balance before a long list. On Android 10 to 12, the phone can also ask you for confirmation if an app sends more than 30 SMS in one minute.
 
 The API never sends to emergency numbers. Short codes and premium numbers need your permission, on the phone.
 
@@ -159,7 +151,7 @@ They have the format of [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Use 
 | 404 | `message_not_found`, `conversation_not_found` | It does not exist, or it was deleted. |
 | 409 | `message_deleted` | The message of this key was deleted from the phone. Use another key to send it again. |
 | 422 | `invalid_recipient`, `invalid_text`, `text_too_long` and others | Correct the message. |
-| 429 | `sending_limit_reached`, `too_many_failed_attempts` | Wait for the seconds of `Retry-After`. |
+| 429 | `too_many_failed_attempts` | Wait for the seconds of `Retry-After`. |
 | 503 | `phone_not_ready` | Repeat the request with the same key. OpenSMS must be the default messaging app. |
 
 If there is no answer, check that the phone is on, in the same network, and that its address did not change. Some Wi-Fi networks for guests do not let the devices see each other.

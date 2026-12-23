@@ -23,7 +23,7 @@ class FakeMessaging(
     val transport = RecordingTransport()
     val sent: List<OutgoingMessage> get() = transport.sent
     val queue = newQueue()
-    val limits = SendLimitSettings(application)
+    val destinations = DestinationSettings(application)
     val access = MessagingAccess(SmsRole(application))
     val sender =
         MessageSender(queue, repositories.outgoing, repositories.messages, SimCards(application), transport)
@@ -40,14 +40,7 @@ class FakeMessaging(
 
     fun newApi() = ApiMessages(newQueue(), history, repositories.accepted, sender, newRules(), clock)
 
-    private fun newRules() =
-        SendRules(
-            limits,
-            Destinations(EmergencyNumbers(application)),
-            repositories.accepted,
-            repositories.outgoing,
-            clock,
-        )
+    private fun newRules() = SendRules(destinations, Destinations(EmergencyNumbers(application)))
 
     /** @param reason `null` to accept the messages again. */
     fun rejectWith(reason: FailureReason?) {

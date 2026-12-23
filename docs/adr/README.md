@@ -55,10 +55,11 @@ Link related ADRs when applicable.
 | [0009](0009-webhooks.md) | Webhooks for delivery status and incoming messages | Accepted |
 | [0010](0010-persistence-and-data-protection.md) | Persistence and data protection | Accepted |
 | [0011](0011-default-sms-role-and-mms.md) | Default messaging role and MMS implementation | Accepted |
-| [0012](0012-abuse-prevention-and-rate-limiting.md) | Abuse prevention and rate limiting | Accepted |
+| [0012](0012-abuse-prevention-and-rate-limiting.md) | Abuse prevention and rate limiting | Accepted, partly superseded by 0019 |
 | [0013](0013-distribution-and-signing.md) | Distribution, signing and release process | Accepted |
 | [0014](0014-testing-strategy-and-ci.md) | Testing strategy and CI | Accepted |
 | [0015](0015-http-server-library.md) | HTTP server library | Accepted |
-| [0016](0016-sms-to-several-people.md) | SMS to several people from the app | Accepted |
+| [0016](0016-sms-to-several-people.md) | SMS to several people from the app | Accepted, partly superseded by 0019 |
 | [0017](0017-destination-types.md) | Recognizing emergency, short and premium numbers | Accepted |
 | [0018](0018-history-of-the-api.md) | How the API shows the history | Accepted |
+| [0019](0019-no-sending-limits.md) | No limits of messages | Accepted |

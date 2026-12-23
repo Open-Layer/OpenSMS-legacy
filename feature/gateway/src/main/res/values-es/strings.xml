@@ -35,7 +35,7 @@
     <string name="gateway_turn_off">Desactivar</string>
     <string name="gateway_turn_on">Activar</string>
     <string name="gateway_warning">Solo en una red de confianza</string>
-    <string name="gateway_warning_detail">La API no cifra lo que envía. Otra persona en la misma red podría leer los mensajes y el token, y usarlo para enviar SMS desde este teléfono.\n\nNo la uses en redes públicas. Una VPN cifra la conexión.</string>
+    <string name="gateway_warning_detail">La API no cifra lo que envía. Otra persona en la misma red podría leer los mensajes y el token, y usarlo para enviar SMS desde este teléfono. No hay ningún límite, así que podría gastar todo tu saldo.\n\nNo la uses en redes públicas. Una VPN cifra la conexión.</string>
     <string name="gateway_token">Token de acceso</string>
     <string name="gateway_token_detail">Creado el %1$s. Toca para reemplazarlo.</string>
     <string name="gateway_token_new">Copia tu token de acceso</string>
@@ -63,12 +63,6 @@
     <string name="gateway_history_warning_detail">Cualquier sistema con el token podrá leer todos los SMS de este teléfono, también los antiguos. Esto incluye tus conversaciones privadas y los códigos de verificación de tu banco y de otros servicios.\n\nLa API no los cifra.</string>
     <string name="gateway_history_allow">Permitir</string>
     <string name="gateway_sim">SIM %1$d</string>
-    <string name="gateway_limits">Límites de envío</string>
-    <string name="gateway_limits_detail">Para que nadie gaste tu saldo si consigue el token</string>
-    <string name="gateway_limits_explanation">Solo se aplican a la API. Tus propios mensajes nunca se bloquean, pero cuentan para los límites de cada SIM. Un texto largo usa varios SMS.\n\nAndroid también tiene su propio límite, de unos 30 SMS en 30 minutos, y te pregunta antes de enviar más.</string>
-    <string name="gateway_limit_sim">Cada SIM, en 30 minutos</string>
-    <string name="gateway_limit_day">Cada SIM, en 24 horas</string>
-    <string name="gateway_limit_recipient">Cada persona, en 10 minutos</string>
     <string name="gateway_special">Permitir números cortos y especiales</string>
     <string name="gateway_special_detail">Pueden costar mucho más que un SMS normal. Los números de emergencia siempre están bloqueados.</string>
     <plurals name="gateway_sms">

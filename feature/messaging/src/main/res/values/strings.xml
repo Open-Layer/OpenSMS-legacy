@@ -98,7 +98,6 @@
     <string name="new_message_from">From:</string>
     <string name="new_message_pick">Choose a contact</string>
     <string name="new_message_remove">Remove</string>
-    <string name="new_message_limit">You can write to up to %1$d people.</string>
     <string name="new_message_unknown">It is not one of your contacts. Write a phone number.</string>
     <string name="send_separately">Each person receives their own message. In total, %1$d SMS.</string>
     <plurals name="send_parts">

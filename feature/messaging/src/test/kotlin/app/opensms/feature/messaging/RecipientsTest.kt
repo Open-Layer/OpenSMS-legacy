@@ -29,13 +29,12 @@ class RecipientsTest {
     }
 
     @Test
-    fun `there is a limit`() {
+    fun `there can be many people`() {
         val recipients = Recipients()
 
-        repeat(Recipients.MAX + 1) { recipients.add(checkNotNull("+155555501${10 + it}".toRecipient())) }
+        repeat(100) { recipients.add(checkNotNull("+1555555${1000 + it}".toRecipient())) }
 
-        assertTrue(recipients.full)
-        assertEquals(Recipients.MAX, recipients.all.size)
+        assertEquals(100, recipients.all.size)
     }
 
     @Test

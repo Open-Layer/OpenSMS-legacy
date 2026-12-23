@@ -166,65 +166,24 @@ class ApiMessagesTest {
         }
 
     @Test
-    fun `each person has a limit, and the parts count separately`() =
+    fun `there is no limit of messages`() =
         runTest {
-            repeat(3) { assertTrue(api.send(request()) is ApiResult.Accepted) }
-            now += Duration.ofMinutes(4)
-            assertTrue(api.send(request(text = "a".repeat(200))) is ApiResult.Accepted)
+            repeat(300) { assertTrue(api.send(request()) is ApiResult.Accepted) }
 
-            // The same number, written in another way.
-            val limited = api.send(request()) as ApiResult.LimitReached
-            assertEquals(Duration.ofMinutes(6), limited.retryAfter)
-            assertTrue(api.send(request(to = "+15555550102")) is ApiResult.Accepted)
-            now += limited.retryAfter
-            assertTrue(api.send(request()) is ApiResult.Accepted)
+            assertEquals(300, messaging.sent.size)
         }
 
     @Test
-    fun `each SIM has a limit, which includes the messages of the user`() =
+    fun `a text that does not fit in one message is rejected`() =
         runTest {
-            repeat(24) { messaging.sender.send(MessageAddress("+1555555${1000 + it}"), "hello", sim = null) }
-            assertTrue(api.send(request()) is ApiResult.Accepted)
-
-            assertEquals(Duration.ofMinutes(30), (api.send(request()) as ApiResult.LimitReached).retryAfter)
-            // The user can always send.
-            assertTrue(messaging.sender.send(RECIPIENT, "hello", sim = null))
-            assertEquals(26, messaging.sent.size)
-        }
-
-    @Test
-    fun `each SIM has a limit for the day`() =
-        runTest {
-            messaging.limits.update { it.copy(simDay = 3) }
-            repeat(3) {
-                assertTrue(api.send(request(to = "+1555555010$it")) is ApiResult.Accepted)
-                now += Duration.ofHours(1)
-            }
-
-            assertEquals(Duration.ofHours(21), (api.send(request()) as ApiResult.LimitReached).retryAfter)
-        }
-
-    @Test
-    fun `repeating a request does not count`() =
-        runTest {
-            repeat(5) { api.send(request(key = "$it")) }
-
-            assertTrue(api.send(request(key = "0")) is ApiResult.Repeated)
-            assertTrue(api.send(request(key = "5")) is ApiResult.LimitReached)
-        }
-
-    @Test
-    fun `a text that would never fit is rejected`() =
-        runTest {
-            assertEquals(ApiResult.TooManyParts, api.send(request(text = "a".repeat(1_000))))
-            messaging.limits.update { it.copy(recipient = 10) }
-            assertTrue(api.send(request(text = "a".repeat(1_000))) is ApiResult.Accepted)
+            assertTrue(api.send(request(text = "a".repeat(255 * 153))) is ApiResult.Accepted)
+            assertEquals(ApiResult.TooManyParts, api.send(request(text = "a".repeat(255 * 153 + 1))))
         }
 
     @Test
     fun `it never sends to the emergency numbers of any country`() =
         runTest {
-            messaging.limits.update { it.copy(specialNumbers = true) }
+            messaging.destinations.allowSpecialNumbers(true)
 
             listOf("911", "112", "999", "000").forEach {
                 assertEquals(it, ApiResult.EmergencyNumber, api.send(request(to = it)))
@@ -238,7 +197,7 @@ class ApiMessagesTest {
             val special = listOf("24273", "+19002345678", "+999123456789")
             special.forEach { assertEquals(it, ApiResult.SpecialNumber, api.send(request(to = it))) }
 
-            messaging.limits.update { it.copy(specialNumbers = true) }
+            messaging.destinations.allowSpecialNumbers(true)
 
             special.forEach { assertTrue(it, api.send(request(to = it)) is ApiResult.Accepted) }
         }

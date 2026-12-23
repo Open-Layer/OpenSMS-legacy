@@ -112,16 +112,7 @@ private fun ApiResult.Rejected.problem(): Problem =
         }
 
         ApiResult.TooManyParts -> {
-            invalid("text_too_long", "The text uses more SMS than the limits of the phone")
-        }
-
-        is ApiResult.LimitReached -> {
-            Problem(
-                HttpStatusCode.TooManyRequests,
-                "sending_limit_reached",
-                "The phone reached the limit of messages for this SIM or this recipient",
-                mapOf(HttpHeaders.RetryAfter to (retryAfter.seconds + 1).toString()),
-            )
+            invalid("text_too_long", "The text does not fit in one message, of 255 parts at most")
         }
 
         ApiResult.Unavailable -> {

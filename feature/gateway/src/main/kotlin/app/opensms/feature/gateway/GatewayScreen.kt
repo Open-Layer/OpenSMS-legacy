@@ -45,24 +45,25 @@ fun ResumeGateway() {
 @Composable
 fun GatewayScreen(
     onActivity: () -> Unit,
-    onLimits: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = hiltViewModel<GatewayViewModel>()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val options by viewModel.options.collectAsStateWithLifecycle()
+    val specialNumbers by viewModel.specialNumbers.collectAsStateWithLifecycle()
     val tokenCreatedAt by viewModel.tokenCreatedAt.collectAsStateWithLifecycle()
     val newToken by viewModel.newToken.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<GatewayDialog?>(null) }
     GatewayLayout(
         status = status,
         options = options,
+        specialNumbers = specialNumbers,
         tokenCreatedAt = tokenCreatedAt,
         onTurn = { on -> if (on) dialog = GatewayDialog.TURN_ON else viewModel.turnOff() },
         onOpen = { dialog = it },
         onActivity = onActivity,
-        onLimits = onLimits,
+        onSpecialNumbers = viewModel::allowSpecialNumbers,
         // Turning it off does not need an explanation.
         onHistory = { on -> if (on) dialog = GatewayDialog.HISTORY else viewModel.setHistory(false) },
         onVpn = viewModel::setVpn,
@@ -143,11 +144,12 @@ fun GatewaySetting(onClick: () -> Unit) {
 private fun GatewayLayout(
     status: GatewayStatus,
     options: GatewayOptions,
+    specialNumbers: Boolean,
     tokenCreatedAt: Instant?,
     onTurn: (Boolean) -> Unit,
     onOpen: (GatewayDialog) -> Unit,
     onActivity: () -> Unit,
-    onLimits: () -> Unit,
+    onSpecialNumbers: (Boolean) -> Unit,
     onHistory: (Boolean) -> Unit,
     onVpn: (Boolean) -> Unit,
     onStartOnBoot: (Boolean) -> Unit,
@@ -170,10 +172,11 @@ private fun GatewayLayout(
                 detail = stringResource(R.string.gateway_activity_detail),
                 onClick = onActivity,
             )
-            Option(
-                title = stringResource(R.string.gateway_limits),
-                detail = stringResource(R.string.gateway_limits_detail),
-                onClick = onLimits,
+            SwitchOption(
+                title = stringResource(R.string.gateway_special),
+                detail = stringResource(R.string.gateway_special_detail),
+                checked = specialNumbers,
+                onChange = onSpecialNumbers,
             )
             Section(stringResource(R.string.gateway_reading))
             SwitchOption(
@@ -286,11 +289,12 @@ private fun GatewayScreenPreview() {
         GatewayLayout(
             status = GatewayStatus.Running(listOf("http://192.168.1.20:8080")),
             options = GatewayOptions(enabled = true),
+            specialNumbers = false,
             tokenCreatedAt = Instant.EPOCH,
             onTurn = {},
             onOpen = {},
             onActivity = {},
-            onLimits = {},
+            onSpecialNumbers = {},
             onHistory = {},
             onVpn = {},
             onStartOnBoot = {},

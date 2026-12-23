@@ -15,7 +15,6 @@ import app.opensms.feature.gateway.ActivityScreen
 import app.opensms.feature.gateway.GatewayScreen
 import app.opensms.feature.gateway.GatewaySetting
 import app.opensms.feature.gateway.ResumeGateway
-import app.opensms.feature.gateway.SendLimitsScreen
 import app.opensms.feature.messaging.ConversationScreen
 import app.opensms.feature.messaging.ConversationsScreen
 import app.opensms.feature.messaging.NewMessageScreen
@@ -89,12 +88,10 @@ private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) 
     entry<Gateway> {
         GatewayScreen(
             onActivity = { backStack.open(GatewayActivity) },
-            onLimits = { backStack.open(GatewayLimits) },
             onBack = backStack::close,
         )
     }
     entry<GatewayActivity> { ActivityScreen(onBack = backStack::close) }
-    entry<GatewayLimits> { SendLimitsScreen(onBack = backStack::close) }
 }
 
 /** Goes back to the conversation if it is already open, so that what the user was writing in it is still there. */
