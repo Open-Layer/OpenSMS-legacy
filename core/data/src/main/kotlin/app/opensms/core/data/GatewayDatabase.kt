@@ -23,9 +23,15 @@ import javax.inject.Singleton
         EventRecord::class,
         SettingRecord::class,
         SimRecord::class,
+        ApiKeyRecord::class,
+        AuditRecord::class,
     ],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 3, to = 4)],
+    version = 5,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5, spec = MoveSettings::class),
+    ],
 )
 internal abstract class GatewayDatabase : RoomDatabase() {
     abstract fun messages(): MessageDao
@@ -35,6 +41,10 @@ internal abstract class GatewayDatabase : RoomDatabase() {
     abstract fun settings(): SettingDao
 
     abstract fun sims(): SimDao
+
+    abstract fun keys(): ApiKeyDao
+
+    abstract fun audit(): AuditDao
 }
 
 @Module
@@ -54,6 +64,8 @@ internal object DatabaseModule {
             .databaseBuilder<GatewayDatabase>(context, name)
             .setDriver(AndroidSQLiteDriver())
             .addMigrations(AddOperations)
+            .addAutoMigrationSpec(MoveSettings(context))
+            .addCallback(DeleteOldSettings(context))
             .build()
 
     @Provides
@@ -67,4 +79,10 @@ internal object DatabaseModule {
 
     @Provides
     fun sims(database: GatewayDatabase): SimDao = database.sims()
+
+    @Provides
+    fun keys(database: GatewayDatabase): ApiKeyDao = database.keys()
+
+    @Provides
+    fun audit(database: GatewayDatabase): AuditDao = database.audit()
 }

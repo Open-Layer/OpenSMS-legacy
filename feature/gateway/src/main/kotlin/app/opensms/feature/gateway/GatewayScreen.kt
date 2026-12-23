@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,9 +31,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.opensms.core.data.Retention
 import app.opensms.core.messaging.SendingOptions
 import kotlinx.coroutines.launch
-import java.time.Instant
 
 /** Continues with the API when the user opens the app, because Android or the user can have stopped it. */
 @Composable
@@ -46,6 +45,8 @@ fun ResumeGateway() {
 /** The state and the settings of the API. */
 @Composable
 fun GatewayScreen(
+    onKeys: () -> Unit,
+    onLog: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -55,38 +56,39 @@ fun GatewayScreen(
     val sendingModel = hiltViewModel<SendingViewModel>()
     val sending by sendingModel.options.collectAsStateWithLifecycle()
     val specialNumbers by sendingModel.specialNumbers.collectAsStateWithLifecycle()
-    val tokenCreatedAt by viewModel.tokenCreatedAt.collectAsStateWithLifecycle()
-    val newToken by viewModel.newToken.collectAsStateWithLifecycle()
+    val keys by viewModel.keyCount.collectAsStateWithLifecycle()
+    val retention by viewModel.retentionDays.collectAsStateWithLifecycle()
+    val newKey by viewModel.newKey.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<GatewayDialog?>(null) }
     GatewayLayout(
         status = status,
         options = options,
         sending = sending,
         specialNumbers = specialNumbers,
-        tokenCreatedAt = tokenCreatedAt,
-        onTurn = { on -> if (on) dialog = GatewayDialog.TURN_ON else viewModel.turnOff() },
+        keys = keys,
+        retention = retention,
+        actions = viewModel,
         onOpen = { dialog = it },
         onSpecialNumbers = sendingModel::allowSpecialNumbers,
-        // Turning it off does not need an explanation.
-        onHistory = { on -> if (on) dialog = GatewayDialog.HISTORY else viewModel.setHistory(false) },
-        onVpn = viewModel::setVpn,
-        onStartOnBoot = viewModel::setStartOnBoot,
+        onKeys = onKeys,
+        onLog = onLog,
         onBack = onBack,
         modifier = modifier,
     )
-    dialog?.let { Dialog(it, viewModel, options.port, onDismiss = { dialog = null }) }
-    newToken?.let { NewTokenDialog(it, onDone = viewModel::forgetNewToken) }
+    dialog?.let { Dialog(it, viewModel, onDismiss = { dialog = null }) }
+    newKey?.let { NewKeyDialog(it, onDone = viewModel::forgetNewKey) }
 }
 
-internal enum class GatewayDialog { TURN_ON, REPLACE_TOKEN, HISTORY, PORT, INTERVAL, ATTEMPTS }
+internal enum class GatewayDialog { TURN_ON, HISTORY, PORT, RETENTION, INTERVAL, ATTEMPTS }
 
 @Composable
 private fun Dialog(
     dialog: GatewayDialog,
     viewModel: GatewayViewModel,
-    port: Int,
     onDismiss: () -> Unit,
 ) {
+    val options by viewModel.options.collectAsStateWithLifecycle()
+    val retention by viewModel.retentionDays.collectAsStateWithLifecycle()
     when (dialog) {
         GatewayDialog.TURN_ON -> {
             ConfirmDialog(
@@ -94,16 +96,6 @@ private fun Dialog(
                 text = stringResource(R.string.gateway_warning_detail),
                 action = stringResource(R.string.gateway_turn_on),
                 onConfirm = viewModel::turnOn,
-                onDismiss = onDismiss,
-            )
-        }
-
-        GatewayDialog.REPLACE_TOKEN -> {
-            ConfirmDialog(
-                title = stringResource(R.string.gateway_token_replace),
-                text = stringResource(R.string.gateway_token_replace_detail),
-                action = stringResource(R.string.gateway_token_create),
-                onConfirm = viewModel::createToken,
                 onDismiss = onDismiss,
             )
         }
@@ -121,9 +113,19 @@ private fun Dialog(
         GatewayDialog.PORT -> {
             NumberDialog(
                 title = stringResource(R.string.gateway_port),
-                value = port,
+                value = options?.port ?: GatewayOptions.DEFAULT_PORT,
                 range = GatewayOptions.PORTS,
                 onChange = viewModel::setPort,
+                onDismiss = onDismiss,
+            )
+        }
+
+        GatewayDialog.RETENTION -> {
+            NumberDialog(
+                title = stringResource(R.string.gateway_retention_days),
+                value = retention ?: Retention.DEFAULT,
+                range = Retention.RANGE,
+                onChange = viewModel::setRetention,
                 onDismiss = onDismiss,
             )
         }
@@ -159,80 +161,58 @@ fun GatewaySetting(onClick: () -> Unit) {
     Section(stringResource(R.string.gateway_section))
     Option(
         title = stringResource(R.string.gateway_title),
-        detail = stringResource(if (options.enabled) R.string.gateway_on else R.string.gateway_off),
+        detail = stringResource(if (options?.enabled == true) R.string.gateway_on else R.string.gateway_off),
         onClick = onClick,
     )
 }
 
+/**
+ * @param options `null` while they load.
+ * @param keys how many keys work.
+ * @param retention for how many days OpenSMS keeps what the API did.
+ */
 @Composable
 private fun GatewayLayout(
     status: GatewayStatus,
-    options: GatewayOptions,
+    options: GatewayOptions?,
     sending: SendingOptions,
     specialNumbers: Boolean,
-    tokenCreatedAt: Instant?,
-    onTurn: (Boolean) -> Unit,
+    keys: Int?,
+    retention: Int?,
+    actions: GatewayActions,
     onOpen: (GatewayDialog) -> Unit,
     onSpecialNumbers: (Boolean) -> Unit,
-    onHistory: (Boolean) -> Unit,
-    onVpn: (Boolean) -> Unit,
-    onStartOnBoot: (Boolean) -> Unit,
+    onKeys: () -> Unit,
+    onLog: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Page(stringResource(R.string.gateway_settings), onBack, modifier) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
+            if (options == null) return@Column
             SwitchOption(
                 title = stringResource(R.string.gateway_enable),
                 detail = stringResource(R.string.gateway_enable_detail),
                 checked = options.enabled,
-                onChange = onTurn,
+                onChange = { on -> if (on) onOpen(GatewayDialog.TURN_ON) else actions.turnOff() },
             )
             if (options.enabled) Status(status)
-            tokenCreatedAt?.let { Token(it, onClick = { onOpen(GatewayDialog.REPLACE_TOKEN) }) }
-            Section(stringResource(R.string.gateway_sending))
+            Security(options, keys ?: 0, actions, onOpen, onKeys, onLog)
+            Sending(sending, specialNumbers, onOpen, onSpecialNumbers)
+            Connection(options, actions, onPort = { onOpen(GatewayDialog.PORT) })
+            Section(stringResource(R.string.gateway_data))
+            val days = retention ?: Retention.DEFAULT
             Option(
-                title = stringResource(R.string.gateway_interval),
-                detail = pluralStringResource(R.plurals.gateway_interval_detail, sending.interval, sending.interval),
-                onClick = { onOpen(GatewayDialog.INTERVAL) },
-            )
-            Option(
-                title = stringResource(R.string.gateway_max_attempts),
-                detail =
-                    pluralStringResource(R.plurals.gateway_max_attempts_detail, sending.attempts, sending.attempts),
-                onClick = { onOpen(GatewayDialog.ATTEMPTS) },
-            )
-            SwitchOption(
-                title = stringResource(R.string.gateway_special),
-                detail = stringResource(R.string.gateway_special_detail),
-                checked = specialNumbers,
-                onChange = onSpecialNumbers,
-            )
-            Section(stringResource(R.string.gateway_reading))
-            SwitchOption(
-                title = stringResource(R.string.gateway_history),
-                detail = stringResource(R.string.gateway_history_detail),
-                checked = options.history,
-                onChange = onHistory,
-            )
-            Section(stringResource(R.string.gateway_connection))
-            Option(
-                title = stringResource(R.string.gateway_port),
-                detail = options.port.toString(),
-                onClick = { onOpen(GatewayDialog.PORT) },
-            )
-            SwitchOption(
-                title = stringResource(R.string.gateway_vpn),
-                detail = stringResource(R.string.gateway_vpn_detail),
-                checked = options.vpn,
-                onChange = onVpn,
+                title = stringResource(R.string.gateway_retention),
+                detail = pluralStringResource(R.plurals.gateway_retention_detail, days, days),
+                onClick = { onOpen(GatewayDialog.RETENTION) },
             )
             Section(stringResource(R.string.gateway_keep))
             SwitchOption(
                 title = stringResource(R.string.gateway_boot),
                 detail = stringResource(R.string.gateway_boot_detail),
                 checked = options.startOnBoot,
-                onChange = onStartOnBoot,
+                onChange = actions::setStartOnBoot,
             )
             Battery()
         }
@@ -240,15 +220,73 @@ private fun GatewayLayout(
 }
 
 @Composable
-private fun Token(
-    createdAt: Instant,
-    onClick: () -> Unit,
+private fun Security(
+    options: GatewayOptions,
+    keys: Int,
+    actions: GatewayActions,
+    onOpen: (GatewayDialog) -> Unit,
+    onKeys: () -> Unit,
+    onLog: () -> Unit,
 ) {
-    val date = DateUtils.formatDateTime(LocalContext.current, createdAt.toEpochMilli(), DATE_AND_TIME)
+    Section(stringResource(R.string.gateway_security))
     Option(
-        title = stringResource(R.string.gateway_token),
-        detail = stringResource(R.string.gateway_token_detail, date),
-        onClick = onClick,
+        title = stringResource(R.string.gateway_keys),
+        detail = pluralStringResource(R.plurals.gateway_keys_count, keys, keys),
+        onClick = onKeys,
+    )
+    SwitchOption(
+        title = stringResource(R.string.gateway_history),
+        detail = stringResource(R.string.gateway_history_detail),
+        checked = options.history,
+        // Turning it off does not need an explanation.
+        onChange = { on -> if (on) onOpen(GatewayDialog.HISTORY) else actions.setHistory(false) },
+    )
+    Option(
+        title = stringResource(R.string.gateway_log),
+        detail = stringResource(R.string.gateway_log_detail),
+        onClick = onLog,
+    )
+}
+
+@Composable
+private fun Sending(
+    options: SendingOptions,
+    specialNumbers: Boolean,
+    onOpen: (GatewayDialog) -> Unit,
+    onSpecialNumbers: (Boolean) -> Unit,
+) {
+    Section(stringResource(R.string.gateway_sending))
+    Option(
+        title = stringResource(R.string.gateway_interval),
+        detail = pluralStringResource(R.plurals.gateway_interval_detail, options.interval, options.interval),
+        onClick = { onOpen(GatewayDialog.INTERVAL) },
+    )
+    Option(
+        title = stringResource(R.string.gateway_max_attempts),
+        detail = pluralStringResource(R.plurals.gateway_max_attempts_detail, options.attempts, options.attempts),
+        onClick = { onOpen(GatewayDialog.ATTEMPTS) },
+    )
+    SwitchOption(
+        title = stringResource(R.string.gateway_special),
+        detail = stringResource(R.string.gateway_special_detail),
+        checked = specialNumbers,
+        onChange = onSpecialNumbers,
+    )
+}
+
+@Composable
+private fun Connection(
+    options: GatewayOptions,
+    actions: GatewayActions,
+    onPort: () -> Unit,
+) {
+    Section(stringResource(R.string.gateway_connection))
+    Option(title = stringResource(R.string.gateway_port), detail = options.port.toString(), onClick = onPort)
+    SwitchOption(
+        title = stringResource(R.string.gateway_vpn),
+        detail = stringResource(R.string.gateway_vpn_detail),
+        checked = options.vpn,
+        onChange = actions::setVpn,
     )
 }
 
@@ -315,22 +353,30 @@ private fun Context.openBatterySettings() {
 @Preview
 @Composable
 private fun GatewayScreenPreview() {
+    val actions =
+        object : GatewayActions {
+            override fun turnOff() = Unit
+
+            override fun setVpn(allowed: Boolean) = Unit
+
+            override fun setStartOnBoot(start: Boolean) = Unit
+
+            override fun setHistory(allowed: Boolean) = Unit
+        }
     MaterialTheme {
         GatewayLayout(
             status = GatewayStatus.Running(listOf("http://192.168.1.20:8080")),
             options = GatewayOptions(enabled = true),
             sending = SendingOptions(),
             specialNumbers = false,
-            tokenCreatedAt = Instant.EPOCH,
-            onTurn = {},
+            keys = 1,
+            retention = Retention.DEFAULT,
+            actions = actions,
             onOpen = {},
             onSpecialNumbers = {},
-            onHistory = {},
-            onVpn = {},
-            onStartOnBoot = {},
+            onKeys = {},
+            onLog = {},
             onBack = {},
         )
     }
 }
-
-private const val DATE_AND_TIME = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME

@@ -81,6 +81,15 @@ internal fun Option(
     )
 }
 
+/** Something to read, which does nothing when the user touches it. */
+@Composable
+internal fun Fact(
+    title: String,
+    detail: String,
+) {
+    ListItem(headlineContent = { Text(title) }, supportingContent = { Text(detail) })
+}
+
 @Composable
 internal fun SwitchOption(
     title: String,

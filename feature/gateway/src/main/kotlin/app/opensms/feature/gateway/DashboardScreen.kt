@@ -30,7 +30,7 @@ fun DashboardScreen(
     val options by viewModel.options.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val sims by viewModel.sims.collectAsStateWithLifecycle()
-    DashboardLayout(status.takeIf { options.enabled }, stats, sims.orEmpty(), links, onBack, modifier)
+    DashboardLayout(status.takeUnless { options?.enabled == false }, stats, sims.orEmpty(), links, onBack, modifier)
 }
 
 /**

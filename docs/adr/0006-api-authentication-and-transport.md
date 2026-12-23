@@ -47,4 +47,4 @@ The following controls are mandatory:
 
 ## Supersedes / Superseded by
 
-None.
+[ADR 0022](0022-api-keys-and-retention.md) replaces the single token with several API keys. The other controls still apply.

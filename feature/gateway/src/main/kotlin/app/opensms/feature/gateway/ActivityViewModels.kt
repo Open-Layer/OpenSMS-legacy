@@ -2,8 +2,12 @@ package app.opensms.feature.gateway
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.opensms.core.data.ApiKeyRecord
+import app.opensms.core.data.ApiKeyStore
 import app.opensms.core.data.ApiMessage
 import app.opensms.core.data.AttemptRecord
+import app.opensms.core.data.AuditLog
+import app.opensms.core.data.AuditRecord
 import app.opensms.core.data.MessageEvent
 import app.opensms.core.data.MessageFilter
 import app.opensms.core.data.Operation
@@ -69,7 +73,7 @@ internal class DashboardViewModel
         pool: SimPool,
     ) : ViewModel() {
         val status: StateFlow<GatewayStatus> = gateway.status
-        val options: StateFlow<GatewayOptions> = settings.options
+        val options: StateFlow<GatewayOptions?> = settings.options.whileVisible(this)
         val stats: StateFlow<MessageStats?> = operations.read { operations.stats() }.whileVisible(this)
         val sims: StateFlow<List<SimSummary>?> = pool.summaries.onStart { pool.all() }.whileVisible(this)
     }
@@ -91,10 +95,16 @@ internal class OperationViewModel
     constructor(
         @Assisted private val id: String,
         operations: Operations,
+        keys: ApiKeyStore,
         private val messages: ApiMessages,
     ) : ViewModel() {
         val size = ListSize()
         val operation: StateFlow<Operation?> = operations.read { operations.find(id) }.whileVisible(this)
+
+        /** The one that the client used. */
+        val key: StateFlow<ApiKeyRecord?> =
+            combine(operation, keys.all) { operation, all -> all.find { it.id == operation?.record?.apiKeyId } }
+                .whileVisible(this)
         val list: StateFlow<List<ApiMessage>?> =
             operations
                 .read(size.limit) { operations.messages(MessageFilter(operationId = id), after = null, it) }
@@ -191,6 +201,18 @@ internal class EventsViewModel
         fun showOnlyErrors(only: Boolean) {
             _onlyErrors.value = only
         }
+    }
+
+@HiltViewModel
+internal class SecurityLogViewModel
+    @Inject
+    constructor(
+        audit: AuditLog,
+    ) : ViewModel() {
+        val size = ListSize()
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val list: StateFlow<List<AuditRecord>?> = size.limit.flatMapLatest(audit::events).whileVisible(this)
     }
 
 /** The data stays ready while the screen rotates, in milliseconds. */

@@ -76,7 +76,10 @@ internal fun NumberDialog(
     )
 }
 
-/** @param hint what is used if the user does not write anything. */
+/**
+ * @param hint an example, or what is used if the user does not write anything.
+ * @param required whether the user has to write something.
+ */
 @Composable
 internal fun TextDialog(
     title: String,
@@ -84,6 +87,7 @@ internal fun TextDialog(
     hint: String,
     onChange: (String) -> Unit,
     onDismiss: () -> Unit,
+    required: Boolean = false,
 ) {
     val text = rememberTextFieldState(value, TextRange(0, value.length))
     val focus = remember { FocusRequester() }
@@ -103,9 +107,10 @@ internal fun TextDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onChange(text.text.toString())
+                    onChange(text.text.toString().trim())
                     onDismiss()
                 },
+                enabled = !required || text.text.isNotBlank(),
             ) { Text(stringResource(R.string.gateway_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.gateway_cancel)) } },
@@ -137,24 +142,24 @@ internal fun ConfirmDialog(
     )
 }
 
-/** The only time that the token is visible. A touch outside does not close it. */
+/** The only time that the key is visible. A touch outside does not close it. */
 @Composable
-internal fun NewTokenDialog(
-    token: String,
+internal fun NewKeyDialog(
+    key: String,
     onDone: () -> Unit,
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val label = stringResource(R.string.gateway_token)
+    val label = stringResource(R.string.gateway_key)
     AlertDialog(
         onDismissRequest = {},
-        title = { Text(stringResource(R.string.gateway_token_new)) },
+        title = { Text(stringResource(R.string.gateway_key_new)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.gateway_token_new_detail))
+                Text(stringResource(R.string.gateway_key_new_detail))
                 SelectionContainer {
                     Text(
-                        text = token,
+                        text = key,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodyLarge,
@@ -164,7 +169,7 @@ internal fun NewTokenDialog(
         },
         confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.gateway_done)) } },
         dismissButton = {
-            TextButton(onClick = { scope.launch { clipboard.copy(label, token, secret = true) } }) {
+            TextButton(onClick = { scope.launch { clipboard.copy(label, key, secret = true) } }) {
                 Text(stringResource(R.string.gateway_copy))
             }
         },

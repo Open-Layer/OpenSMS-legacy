@@ -16,6 +16,12 @@ import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** @property keyId the key of the API that it used. */
+class ApiClient(
+    val address: String,
+    val keyId: String?,
+)
+
 /**
  * What a client of the API wants to send.
  *
@@ -24,7 +30,6 @@ import javax.inject.Singleton
  * @property recipients the numbers, as the client wrote them.
  * @property simSlot `null` so that OpenSMS chooses the SIM.
  * @property reference what the client uses to recognize it.
- * @property client its address.
  * @property key two requests with the same one are the same request.
  */
 class SendRequest(
@@ -32,7 +37,7 @@ class SendRequest(
     val text: String,
     val simSlot: Int? = null,
     val reference: String? = null,
-    val client: String,
+    val client: ApiClient,
     val key: String? = null,
 )
 
@@ -101,7 +106,7 @@ class ApiMessages
 
         suspend fun send(request: SendRequest): SendResult =
             mutex.withLock {
-                operations.forgetOld(clock.millis())
+                operations.forgetKeys(clock.millis())
                 val previous = request.keyHash()?.let { operations.withKey(it) }
                 when {
                     previous == null -> accept(request)
@@ -179,7 +184,8 @@ class ApiMessages
                     text = request.text,
                     reference = request.reference,
                     simSlot = request.simSlot,
-                    client = request.client,
+                    client = request.client.address,
+                    apiKeyId = request.client.keyId,
                     keyHash = request.keyHash(),
                     contentHash = request.contentHash(),
                     createdAt = clock.millis(),

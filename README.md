@@ -12,11 +12,11 @@ Open-source messaging app for Android that also works as an SMS and MMS gateway 
 
 ## Use the API
 
-In the app, open Settings > Local network API > API settings and turn it on. The phone shows its address, and the token only once.
+In the app, open Settings > Local network API > API settings and turn it on. The phone shows its address, and an API key, only once.
 
 ```bash
 curl http://192.168.1.20:8080/v1/messages \
-  -H "Authorization: Bearer $OPENSMS_TOKEN" \
+  -H "Authorization: Bearer $OPENSMS_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-1024" \
   -d '{"to": "+15555550100", "message": "Your order is ready"}'
@@ -26,7 +26,7 @@ curl http://192.168.1.20:8080/v1/messages \
 
 ## Know before you use it
 
-- The API uses HTTP with a token and does not encrypt traffic. Enable it only on a trusted network or through a VPN.
+- The API uses HTTP with API keys and does not encrypt traffic. Enable it only on a trusted network or through a VPN.
 - RCS chats are not available, because Android does not offer them to other apps.
 - Messages are sent through your mobile plan, with its prices and conditions. Carriers can block a line that sends the same text to many people.
 

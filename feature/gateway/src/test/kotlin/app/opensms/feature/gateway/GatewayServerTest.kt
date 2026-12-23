@@ -2,7 +2,8 @@ package app.opensms.feature.gateway
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import app.opensms.core.messaging.FakeMessaging
+import app.opensms.core.model.AuditAction
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -24,18 +25,10 @@ import java.time.Duration
 class GatewayServerTest {
     private val port = freePort()
     private val client = TestClient(port)
-    private val application = ApplicationProvider.getApplicationContext<Application>()
     private val clock = TestClock()
-    private val token = GatewayToken(application, clock)
-    private val valid = token.create()
-    private val messaging = FakeMessaging(application)
-    private val api =
-        GatewayApi(
-            GatewayAccess(token, FailedAttempts(clock)),
-            PhoneApi(application, messaging.api, messaging.repositories.operations),
-            MessagesApi(messaging.api, messaging.repositories.operations),
-            HistoryApi(messaging.history, GatewaySettings(application)),
-        )
+    private val gateway = TestGateway(ApplicationProvider.getApplicationContext<Application>(), clock)
+    private val valid = gateway.createKey()
+    private val api = gateway.api
     private var allowed = true
     private var server = server()
 
@@ -43,7 +36,7 @@ class GatewayServerTest {
     fun stop() = runBlocking { server.stop() }
 
     @Test
-    fun `the health does not need a token and has no personal data`() {
+    fun `the health does not need a key and has no personal data`() {
         start()
 
         val answer = client.send("GET", "/v1/health")
@@ -86,7 +79,7 @@ class GatewayServerTest {
     }
 
     @Test
-    fun `everything except the health needs the token`() {
+    fun `everything except the health needs a key`() {
         start()
 
         val missing = client.send("GET", "/v1/nothing")
@@ -102,17 +95,31 @@ class GatewayServerTest {
     }
 
     @Test
-    fun `a new token invalidates the previous one`() {
+    fun `a revoked key does not work, and the others do`() {
         start()
+        val other = gateway.createKey("Other")
 
-        val new = token.create()
+        runBlocking { gateway.keys.run { revoke(checkNotNull(matching(valid)).id) } }
 
         assertEquals(401, client.send("GET", "/v1/nothing", bearer(valid)).status)
-        assertEquals(404, client.send("GET", "/v1/nothing", bearer(new)).status)
+        assertEquals(404, client.send("GET", "/v1/nothing", bearer(other)).status)
     }
 
     @Test
-    fun `an address that tries tokens is blocked for a while`() {
+    fun `an address that sends too many requests has to wait`() {
+        start()
+
+        repeat(300) { assertEquals(200, client.send("GET", "/v1/health").status) }
+        val blocked = client.send("GET", "/v1/health")
+
+        assertEquals(429 to "too_many_requests", blocked.status to blocked.code())
+        assertEquals("61", blocked.headers["retry-after"])
+        clock.now += Duration.ofMinutes(1)
+        assertEquals(200, client.send("GET", "/v1/health").status)
+    }
+
+    @Test
+    fun `an address that tries keys is blocked for a while`() {
         start()
 
         repeat(10) { assertEquals(401, client.send("GET", "/v1/nothing", bearer("wrong")).status) }
@@ -120,12 +127,20 @@ class GatewayServerTest {
 
         assertEquals(429 to "too_many_failed_attempts", blocked.status to blocked.code())
         assertEquals("901", blocked.headers["retry-after"])
+        val event =
+            runBlocking {
+                gateway.repositories.audit
+                    .events(1)
+                    .first()
+                    .single()
+            }
+        assertEquals(AuditAction.ADDRESS_BLOCKED to "127.0.0.1", event.action to event.detail)
         clock.now += Duration.ofMinutes(15)
         assertEquals(404, client.send("GET", "/v1/nothing", bearer(valid)).status)
     }
 
     @Test
-    fun `a request without a token does not count as an attempt`() {
+    fun `a request without a key does not count as an attempt`() {
         start()
 
         repeat(20) { client.send("GET", "/v1/nothing") }
@@ -177,7 +192,7 @@ class GatewayServerTest {
             api.install(this, GatewayPlace(setOf("127.0.0.1:$port"), clock.instant()) { allowed })
         }
 
-    private fun bearer(token: String) = mapOf("Authorization" to "Bearer $token")
+    private fun bearer(key: String) = mapOf("Authorization" to "Bearer $key")
 
     private fun start() = runBlocking { server.start() }
 

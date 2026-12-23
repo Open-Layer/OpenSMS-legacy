@@ -12,6 +12,7 @@ class InMemoryRepositories(
         Room
             .inMemoryDatabaseBuilder<GatewayDatabase>(context)
             .setDriver(AndroidSQLiteDriver())
+            .addAutoMigrationSpec(MoveSettings(context))
             .build()
 
     val operations = Operations(database.operations())
@@ -20,4 +21,7 @@ class InMemoryRepositories(
     val history = MessageHistory(context, database.messages())
     val settings = SettingsStore(database.settings())
     val sims = SimStore(database.sims())
+    val keys = ApiKeyStore(database.keys())
+    val audit = AuditLog(database.audit())
+    val retention = Retention(settings, database.operations(), database.keys(), database.audit())
 }

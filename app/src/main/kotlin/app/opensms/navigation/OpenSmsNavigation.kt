@@ -17,11 +17,13 @@ import app.opensms.feature.gateway.DashboardScreen
 import app.opensms.feature.gateway.EventsScreen
 import app.opensms.feature.gateway.GatewayScreen
 import app.opensms.feature.gateway.GatewaySetting
+import app.opensms.feature.gateway.KeysScreen
 import app.opensms.feature.gateway.MessageScreen
 import app.opensms.feature.gateway.MessagesScreen
 import app.opensms.feature.gateway.OperationScreen
 import app.opensms.feature.gateway.OperationsScreen
 import app.opensms.feature.gateway.ResumeGateway
+import app.opensms.feature.gateway.SecurityLogScreen
 import app.opensms.feature.gateway.SimsScreen
 import app.opensms.feature.messaging.ConversationScreen
 import app.opensms.feature.messaging.ConversationsScreen
@@ -107,7 +109,15 @@ private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) 
         }
     val openMessage = { id: String -> backStack.open(ApiMessage(id)) }
     entry<Gateway> { DashboardScreen(links, onBack = backStack::close) }
-    entry<GatewaySettings> { GatewayScreen(onBack = backStack::close) }
+    entry<GatewaySettings> {
+        GatewayScreen(
+            onKeys = { backStack.open(ApiKeys) },
+            onLog = { backStack.open(SecurityLog) },
+            onBack = backStack::close,
+        )
+    }
+    entry<ApiKeys> { KeysScreen(onBack = backStack::close) }
+    entry<SecurityLog> { SecurityLogScreen(onBack = backStack::close) }
     entry<Operations> { OperationsScreen(onOpen = { backStack.open(Operation(it)) }, onBack = backStack::close) }
     entry<Operation> { OperationScreen(it.id, onMessage = openMessage, onBack = backStack::close) }
     entry<ApiMessages> { MessagesScreen(it.status, onOpen = openMessage, onBack = backStack::close) }

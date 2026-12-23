@@ -1,5 +1,6 @@
 package app.opensms.feature.gateway
 
+import app.opensms.core.messaging.ApiClient
 import app.opensms.core.messaging.SendRequest
 import app.opensms.core.messaging.SendResult
 import io.ktor.http.HttpStatusCode
@@ -28,7 +29,7 @@ internal suspend fun ApplicationCall.receiveRequest(): SendRequest {
         text = body.message(),
         simSlot = body.slot(),
         reference = body.reference(),
-        client = request.local.remoteAddress,
+        client = ApiClient(request.local.remoteAddress, apiKeyId),
         key = key,
     )
 }

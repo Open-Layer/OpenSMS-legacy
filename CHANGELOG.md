@@ -29,7 +29,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - API to send SMS, read their status and list the SIMs. `Idempotency-Key` prevents duplicates for 24 hours. The contract is in `docs/openapi.yaml`.
 - The API never sends to emergency numbers, and the user has to allow short codes and premium numbers.
 - Activity of the API: the address of each system that sent a message, and when.
-- Access token for the API. It is shown once, the phone keeps only its hash, and an address is blocked for 15 minutes after 10 wrong tokens. The API cannot be on without it.
+- API keys, one for each system, which the user can name, replace and revoke on the phone. Each one is shown once, the phone keeps only its hash, and an address is blocked for 15 minutes after 10 wrong keys. The API cannot be on without one.
 - HTTP server for the API, which the user turns on in the settings. It works only in the local network.
 
 - One request for many people. The phone sends the messages one by one, with a pause of 10 seconds that the user can change, and a message to one person does not wait for them.
@@ -42,6 +42,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - A SIM stops after 3 failures in a row, and the phone shows a notification.
 - If no SIM can send, the messages of the API wait 24 hours. The user can change it.
 - New statuses, such as `UNDELIVERED` when the network says that a message will not arrive.
+- Security log on the phone: changes in the API, its keys and its permissions, and blocked addresses.
+- Limit of 300 requests to the API in one minute for each address. It does not limit the SMS.
+- The user chooses for how many days the phone keeps the activity of the API, 30 by default.
 
 ### Changed
 

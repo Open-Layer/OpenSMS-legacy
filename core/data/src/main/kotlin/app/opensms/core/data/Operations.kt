@@ -17,6 +17,7 @@ import javax.inject.Inject
  * @property reference what the client wrote to recognize it.
  * @property simSlot `null` if any SIM can send it.
  * @property client address of the client of the API.
+ * @property apiKeyId the key that it used. The first versions had only one.
  * @property keyHash hash of the `Idempotency-Key`, while it is valid.
  * @property contentHash what the client asked for, to know if another request with the same key is the same.
  */
@@ -27,6 +28,7 @@ data class OperationRecord(
     val reference: String? = null,
     val simSlot: Int? = null,
     val client: String,
+    val apiKeyId: String? = null,
     val keyHash: String? = null,
     val contentHash: String? = null,
     val createdAt: Long,
@@ -148,12 +150,8 @@ class Operations
 
         suspend fun attempts(messageId: String): List<AttemptRecord> = dao.attempts(messageId)
 
-        /** Deletes what is too old. See docs/adr/0020-operations-and-bulk-sending.md. */
-        suspend fun forgetOld(now: Long) {
-            dao.forgetKeys(now - KEY_AGE)
-            dao.deleteOperations(now - RECORD_AGE)
-            dao.deleteWrittenMessages(now - RECORD_AGE)
-        }
+        /** After one day, a request with the same `Idempotency-Key` is a new one. */
+        suspend fun forgetKeys(now: Long) = dao.forgetKeys(now - KEY_AGE)
 
         private suspend fun List<OperationRecord>.withStats(): List<Operation> {
             val counts =
@@ -174,7 +172,6 @@ class Operations
         companion object {
             const val DAY = 24 * 60 * 60 * 1_000L
             const val KEY_AGE = DAY
-            const val RECORD_AGE = 30 * DAY
 
             /** SQLite limits how many values a query has. */
             private const val QUERY_SIZE = 500

@@ -1,10 +1,14 @@
 package app.opensms.feature.gateway
 
+import app.opensms.core.data.ApiKeyRecord
+import app.opensms.core.data.AuditLog
+import app.opensms.core.model.AuditAction
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.path
 import java.net.InetAddress
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
@@ -26,17 +30,35 @@ internal class GatewayPlace(
 internal class GatewayAccess
     @Inject
     constructor(
-        private val token: GatewayToken,
+        private val keys: ApiKeys,
+        private val limit: RequestLimit,
         private val failedAttempts: FailedAttempts,
+        private val audit: AuditLog,
+        private val clock: Clock,
     ) {
-        /** @return why the client cannot continue, or `null` if it can. */
-        fun problemOf(
+        /**
+         * Fails with a [Problem] if the client cannot continue.
+         *
+         * @return the key of the client, or `null` if what it asks for does not need one.
+         */
+        suspend fun check(
             call: ApplicationCall,
             place: GatewayPlace,
-        ): Problem? {
+        ): ApiKeyRecord? {
             // It is always an address, so this does not look for a name in the network.
             val address = InetAddress.getByName(call.request.local.remoteAddress)
-            return when {
+            problemOf(call, address, place)?.let { throw it }
+            if (call.request.path() == HEALTH) return null
+            failedAttempts.blockOf(address)?.let { throw blocked(it) }
+            return authenticate(call.token(), address)
+        }
+
+        private fun problemOf(
+            call: ApplicationCall,
+            address: InetAddress,
+            place: GatewayPlace,
+        ): Problem? =
+            when {
                 !place.allowed(address) -> {
                     Problem(HttpStatusCode.Forbidden, "address_not_allowed", "Only for the local network")
                 }
@@ -46,36 +68,27 @@ internal class GatewayAccess
                     Problem(HttpStatusCode.Forbidden, "host_not_allowed", "Use the address that the phone shows")
                 }
 
-                call.request.path() == HEALTH -> {
-                    null
-                }
-
                 else -> {
-                    failedAttempts.blockOf(address)?.let(::blocked) ?: authenticate(call.token(), address)
+                    limit.add(address)?.let(::tooMany)
                 }
             }
-        }
 
-        private fun authenticate(
+        private suspend fun authenticate(
             value: String?,
             address: InetAddress,
-        ): Problem? =
-            when {
-                // This does not try to guess the token. A web page can do it from the computer of a real client.
-                value == null -> {
-                    unauthorized("The token is missing in the Authorization header")
+        ): ApiKeyRecord {
+            // This does not try to guess the key. A web page can do it from the computer of a real client.
+            if (value == null) throw unauthorized("The API key is missing in the Authorization header")
+            val key = keys.matching(value)
+            if (key == null) {
+                if (failedAttempts.add(address)) {
+                    audit.add(AuditAction.ADDRESS_BLOCKED, clock.millis(), address.hostAddress)
                 }
-
-                token.matches(value) -> {
-                    failedAttempts.forget(address)
-                    null
-                }
-
-                else -> {
-                    failedAttempts.add(address)
-                    unauthorized("The token is not valid")
-                }
+                throw unauthorized("The API key is not valid")
             }
+            failedAttempts.forget(address)
+            return key
+        }
 
         private fun ApplicationCall.token(): String? =
             request.headers[HttpHeaders.Authorization]
@@ -90,9 +103,19 @@ internal class GatewayAccess
             Problem(
                 HttpStatusCode.TooManyRequests,
                 "too_many_failed_attempts",
-                "This address is blocked for a while, because it used tokens that are not valid",
-                mapOf(HttpHeaders.RetryAfter to (duration.seconds + 1).toString()),
+                "This address is blocked for a while, because it used keys that are not valid",
+                retryAfter(duration),
             )
+
+        private fun tooMany(duration: Duration) =
+            Problem(
+                HttpStatusCode.TooManyRequests,
+                "too_many_requests",
+                "This address sent more than ${RequestLimit.MAX_REQUESTS} requests in one minute",
+                retryAfter(duration),
+            )
+
+        private fun retryAfter(duration: Duration) = mapOf(HttpHeaders.RetryAfter to (duration.seconds + 1).toString())
 
         companion object {
             const val HEALTH = "/v1/health"

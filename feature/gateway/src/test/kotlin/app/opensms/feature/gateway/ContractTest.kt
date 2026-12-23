@@ -8,7 +8,6 @@ import android.provider.Telephony.Sms
 import android.telephony.SubscriptionManager
 import androidx.test.core.app.ApplicationProvider
 import app.opensms.core.data.FakeMessageStore
-import app.opensms.core.messaging.FakeMessaging
 import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageAddress
 import kotlinx.coroutines.runBlocking
@@ -34,27 +33,21 @@ import java.time.Duration
 class ContractTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
     private val clock = TestClock()
-    private val messaging = FakeMessaging(application, clock = clock)
-    private val token = GatewayToken(application, clock)
-    private val valid = token.create()
+    private val gateway = TestGateway(application, clock)
+    private val messaging = gateway.messaging
+    private val valid = gateway.createKey()
     private val port = freePort()
     private val client = TestClient(port)
     private val contract = Contract()
     private val seen = mutableSetOf<String>()
     private val seenCodes = mutableSetOf<String?>()
     private var allowed = true
-    private val settings = GatewaySettings(application)
-    private val api =
-        GatewayApi(
-            GatewayAccess(token, FailedAttempts(clock)),
-            PhoneApi(application, messaging.api, messaging.repositories.operations),
-            MessagesApi(messaging.api, messaging.repositories.operations),
-            HistoryApi(messaging.history, settings),
-        )
     private val server =
         GatewayServer(setOf(LOCALHOST), port) {
-            api.install(this, GatewayPlace(setOf("127.0.0.1:$port"), clock.instant()) { allowed })
+            gateway.api.install(this, GatewayPlace(setOf("127.0.0.1:$port"), clock.instant()) { allowed })
         }
+
+    private fun allowHistory(allowed: Boolean) = runBlocking { gateway.settings.update { it.copy(history = allowed) } }
 
     @Before
     fun start() {
@@ -211,12 +204,12 @@ class ContractTest {
 
         val reads = listOf("GET /v1/conversations", "GET /v1/conversations/{id}/messages")
         reads.forEach { assertProblem(403, "history_not_allowed", call(it, id = "1")) }
-        settings.update { it.copy(history = true) }
+        allowHistory(true)
         reads.forEach { checkQuery(it, "1") }
         listOf("999", "other").forEach {
             assertProblem(404, "conversation_not_found", call("GET /v1/conversations/{id}/messages", id = it))
         }
-        settings.update { it.copy(history = false) }
+        allowHistory(false)
     }
 
     /** Each parameter of the document works with its example, and no other exists. */
@@ -240,7 +233,12 @@ class ContractTest {
         allowed = false
         assertProblem(403, "address_not_allowed", call(operation))
         allowed = true
-        if (operation == "GET /v1/health") return
+        if (operation == "GET /v1/health") {
+            repeat(RequestLimit.MAX_REQUESTS) { call(operation) }
+            assertProblem(429, "too_many_requests", call(operation))
+            clock.now += Duration.ofHours(1)
+            return
+        }
         repeat(10) {
             assertProblem(401, "unauthorized", call(operation, headers = mapOf("Authorization" to "Bearer wrong")))
         }
@@ -292,7 +290,7 @@ class ContractTest {
 
     @Test
     fun `the history has the messages that the API did not send`() {
-        settings.update { it.copy(history = true) }
+        allowHistory(true)
         val texts = List(5) { "message $it" }
         texts.forEachIndexed { i, text -> receive("+1555555010${i % 2}", text, date = i * 1_000L) }
         val sent = send("""{"to":"+15555550100","message":"From the API"}""").json().text("operationId")

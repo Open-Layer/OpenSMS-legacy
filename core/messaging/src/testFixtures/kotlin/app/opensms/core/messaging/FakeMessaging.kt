@@ -29,7 +29,7 @@ class FakeMessaging(
     val sent: List<OutgoingMessage> get() = transport.sent
     val settings = SendingSettings(repositories.settings)
     val queue = newQueue()
-    val destinations = DestinationSettings(application)
+    val destinations = DestinationSettings(repositories.settings, repositories.audit, clock)
     val access = MessagingAccess(SmsRole(application))
     val sender = MessageSender(queue, repositories.outgoing, repositories.messages, sims, transport)
     val history = ApiHistory(repositories.history, sender)

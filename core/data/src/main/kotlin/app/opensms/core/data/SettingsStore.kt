@@ -23,7 +23,7 @@ internal interface SettingDao {
     fun all(): Flow<List<SettingRecord>>
 
     @Upsert
-    suspend fun save(setting: SettingRecord)
+    suspend fun save(settings: List<SettingRecord>)
 }
 
 /** The settings of the local database. Each one has a name that never changes. */
@@ -40,5 +40,8 @@ class SettingsStore
         suspend fun save(
             name: String,
             value: String,
-        ) = dao.save(SettingRecord(name, value))
+        ) = save(mapOf(name to value))
+
+        /** All of them or none. */
+        suspend fun save(values: Map<String, String>) = dao.save(values.map { SettingRecord(it.key, it.value) })
     }
