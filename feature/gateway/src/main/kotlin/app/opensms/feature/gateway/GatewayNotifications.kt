@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import app.opensms.core.data.SimRecord
 
 /** The permanent notification of the API. */
 internal class GatewayNotifications(
@@ -44,6 +45,31 @@ internal class GatewayNotifications(
         if (status != GatewayStatus.Off) manager.notify(ID, create(status))
     }
 
+    /** @param sims the ones that OpenSMS stopped using because of their failures. */
+    fun showPaused(sims: List<SimRecord>) {
+        if (sims.isEmpty()) {
+            manager.cancel(PAUSED_ID)
+            return
+        }
+        val name = context.getString(R.string.gateway_paused_channel)
+        manager.createNotificationChannel(
+            NotificationChannel(PAUSED_CHANNEL, name, NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        val names = sims.joinToString { context.getString(R.string.gateway_sim, it.slot + 1) }
+        val detail = context.getString(R.string.gateway_sim_paused_detail)
+        val notification =
+            NotificationCompat
+                .Builder(context, PAUSED_CHANNEL)
+                .setSmallIcon(R.drawable.ic_gateway)
+                .setContentTitle(context.getString(R.string.gateway_paused_title, names))
+                .setContentText(detail)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+                .setContentIntent(open())
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .build()
+        manager.notify(PAUSED_ID, notification)
+    }
+
     private fun GatewayStatus.text(): String =
         when (this) {
             GatewayStatus.Off, GatewayStatus.Starting -> context.getString(R.string.gateway_starting)
@@ -62,6 +88,8 @@ internal class GatewayNotifications(
         const val ID = 1
         const val OPEN = "app.opensms.OPEN_GATEWAY"
         private const val CHANNEL = "gateway"
+        private const val PAUSED_ID = 2
+        private const val PAUSED_CHANNEL = "gateway_paused"
     }
 }
 

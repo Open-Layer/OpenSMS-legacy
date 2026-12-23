@@ -19,4 +19,5 @@ class InMemoryRepositories(
     val messages = MessageRepository(context, outgoing)
     val history = MessageHistory(context, database.messages())
     val settings = SettingsStore(database.settings())
+    val sims = SimStore(database.sims())
 }

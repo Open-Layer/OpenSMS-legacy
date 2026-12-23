@@ -78,6 +78,10 @@ internal fun SendResult.Rejected.problem(): Problem =
             invalid("sim_not_available", "There is no SIM ready in this slot")
         }
 
+        SendResult.Rejected.SIM_DISABLED -> {
+            invalid("sim_disabled", "The user does not let the API use the SIM of this slot")
+        }
+
         SendResult.Rejected.TOO_MANY_PARTS -> {
             invalid("message_too_long", "The text does not fit in one message, of 255 parts at most")
         }

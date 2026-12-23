@@ -18,6 +18,9 @@ internal interface MessagingModule {
     @Binds
     fun sendReportHandler(queue: SendQueue): SendReportHandler
 
+    @Binds
+    fun simBalancer(balancer: RoundRobin): SimBalancer
+
     companion object {
         @Provides
         fun clock(): Clock = Clock.systemUTC()

@@ -86,22 +86,48 @@ internal interface MessageDao {
     /**
      * The next message to send. The ones of a bulk request go after the others.
      *
-     * @param api whether to include the ones of the API.
-     * @param bulk whether to include the ones of a bulk request.
+     * @param any whether a SIM can send the ones of the API that do not ask for one.
+     * @param slots the SIMs that can send the others.
+     * @param anyBulk as [any], for the ones of a bulk request.
+     * @param bulkSlots as [slots], for the ones of a bulk request.
      */
     @Query(
-        "SELECT * FROM messages WHERE status = 'QUEUED' AND nextAttemptAt <= :time " +
-            "AND (:api OR operationId IS NULL) AND (:bulk OR NOT bulk) ORDER BY bulk, nextAttemptAt, id LIMIT 1",
+        "SELECT * FROM messages WHERE status = 'QUEUED' AND nextAttemptAt <= :time AND (operationId IS NULL OR " +
+            "CASE WHEN bulk THEN (requestedSlot IS NULL AND :anyBulk) OR requestedSlot IN (:bulkSlots) " +
+            "ELSE (requestedSlot IS NULL AND :any) OR requestedSlot IN (:slots) END) " +
+            "ORDER BY bulk, nextAttemptAt, id LIMIT 1",
     )
     suspend fun nextDue(
         time: Long,
-        api: Boolean,
-        bulk: Boolean,
+        any: Boolean,
+        slots: List<Int>,
+        anyBulk: Boolean,
+        bulkSlots: List<Int>,
     ): MessageRecord?
 
-    /** When the next queued message has to be sent. */
-    @Query("SELECT MIN(nextAttemptAt) FROM messages WHERE status = 'QUEUED' AND (:api OR operationId IS NULL)")
-    suspend fun nextAttempt(api: Boolean): Long?
+    /** When the next queued message that a SIM can send has to be sent. */
+    @Query(
+        "SELECT MIN(nextAttemptAt) FROM messages WHERE status = 'QUEUED' AND " +
+            "(operationId IS NULL OR (requestedSlot IS NULL AND :any) OR requestedSlot IN (:slots))",
+    )
+    suspend fun nextAttempt(
+        any: Boolean,
+        slots: List<Int>,
+    ): Long?
+
+    /** Whether some message of the API has not been sent yet. */
+    @Query("SELECT EXISTS(SELECT 1 FROM messages WHERE status = 'QUEUED' AND operationId IS NOT NULL)")
+    suspend fun hasWaiting(): Boolean
+
+    /** The messages of the API that should have been sent before a date, and still wait for this SIM. */
+    @Query(
+        "SELECT * FROM messages WHERE status = 'QUEUED' AND operationId IS NOT NULL AND nextAttemptAt <= :time " +
+            "AND requestedSlot IS :slot",
+    )
+    suspend fun overdue(
+        time: Long,
+        slot: Int?,
+    ): List<MessageRecord>
 
     /** When the oldest message without a result was handed to Android. */
     @Query("SELECT MIN(updatedAt) FROM messages WHERE status IN ('PROCESSING', 'SUBMITTED')")

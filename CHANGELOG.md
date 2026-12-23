@@ -37,6 +37,10 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - `GET /v1/status`, with the version of the app and the totals.
 - Dashboard of the API on the phone, with the totals, the operations, the messages with their attempts, and the events and errors.
 - The user chooses how many times the phone tries to send a message.
+- With two SIMs, the messages of the API take turns between them. A request can still ask for one.
+- Screen of the SIMs, with their name, status and totals. The user chooses which ones the API can use.
+- A SIM stops after 3 failures in a row, and the phone shows a notification.
+- If no SIM can send, the messages of the API wait 24 hours. The user can change it.
 - New statuses, such as `UNDELIVERED` when the network says that a message will not arrive.
 
 ### Changed

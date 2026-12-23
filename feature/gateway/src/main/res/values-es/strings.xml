@@ -121,6 +121,30 @@
     <string name="gateway_failure_number">El número no es válido.</string>
     <string name="gateway_failure_emergency">La API nunca envía a números de emergencia.</string>
     <string name="gateway_failure_special">Los números cortos y especiales necesitan tu permiso.</string>
+    <string name="gateway_sims">Tarjetas SIM</string>
+    <string name="gateway_sims_empty">OpenSMS no encuentra ninguna SIM. Comprueba que es la app de mensajes predeterminada.</string>
+    <string name="gateway_sims_turns">Las SIM se turnan, un mensaje cada una. Un sistema también puede pedir una de ellas.</string>
+    <string name="gateway_sim_named">SIM %1$d: %2$s</string>
+    <string name="gateway_count">%1$s: %2$d</string>
+    <string name="gateway_sim_use">Usarla en la API</string>
+    <string name="gateway_sim_use_detail">Si está desactivada, solo tú puedes enviar con esta SIM.</string>
+    <string name="gateway_sim_name">Nombre</string>
+    <string name="gateway_sim_rename">Cambiar el nombre</string>
+    <string name="gateway_sim_operator">Operadora</string>
+    <string name="gateway_sim_number">Número</string>
+    <string name="gateway_sim_number_unknown">La SIM no lo indica</string>
+    <string name="gateway_sim_last_use">Último uso</string>
+    <string name="gateway_sim_available">Disponible</string>
+    <string name="gateway_sim_no_service">Sin señal</string>
+    <string name="gateway_sim_paused">En pausa</string>
+    <string name="gateway_sim_absent">No está en el teléfono</string>
+    <string name="gateway_sim_disabled">Sin usar en la API</string>
+    <string name="gateway_sim_paused_detail">Los últimos 3 mensajes fallaron. Revisa su saldo y vuelve a usarla desde OpenSMS.</string>
+    <string name="gateway_sim_resume">Volver a usarla</string>
+    <string name="gateway_paused_channel">SIM en pausa</string>
+    <string name="gateway_paused_title">%1$s dejó de enviar</string>
+    <string name="gateway_sim_wait">Espera por una SIM</string>
+    <string name="gateway_sim_wait_hours">Horas de espera por una SIM</string>
     <plurals name="gateway_total">
         <item quantity="one">%d mensaje</item>
         <item quantity="many">%d mensajes</item>
@@ -140,5 +164,10 @@
         <item quantity="one">%d mensaje no se enviará. No se puede deshacer.</item>
         <item quantity="many">%d mensajes no se enviarán. No se puede deshacer.</item>
         <item quantity="other">%d mensajes no se enviarán. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="gateway_sim_wait_detail">
+        <item quantity="one">%d hora, si ninguna puede enviar. Después, el mensaje falla</item>
+        <item quantity="many">%d horas, si ninguna puede enviar. Después, el mensaje falla</item>
+        <item quantity="other">%d horas, si ninguna puede enviar. Después, el mensaje falla</item>
     </plurals>
 </resources>

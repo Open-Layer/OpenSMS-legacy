@@ -19,6 +19,9 @@ class SimCards
     constructor(
         @param:ApplicationContext private val context: Context,
     ) {
+        /** Whether OpenSMS can read the SIMs. */
+        val known: Boolean get() = context.checkSelfPermission(READ_PHONE_STATE) == PERMISSION_GRANTED
+
         /** Whether the phone can have more than one SIM, even if it has only one now. */
         val multiple: Boolean
             get() {
@@ -36,6 +39,28 @@ class SimCards
             subscriptions()
                 .map { SimCard(it.simSlotIndex, it.subscriptionId, it.displayName?.toString().orEmpty()) }
                 .sortedBy { it.slot }
+
+        /** As [active], with what each SIM says about itself. */
+        fun details(): List<SimDetails> =
+            subscriptions()
+                .map {
+                    SimDetails(
+                        slot = it.simSlotIndex,
+                        subscriptionId = it.subscriptionId,
+                        name = it.displayName?.toString().orEmpty(),
+                        operator = it.carrierName?.toString()?.ifBlank { null },
+                        number = numberOf(it),
+                    )
+                }.sortedBy { it.slot }
+
+        /** Many carriers do not write it in the SIM. The default messaging app does not need another permission. */
+        @Suppress("DEPRECATION")
+        private fun numberOf(sim: SubscriptionInfo): String? =
+            try {
+                sim.number?.ifBlank { null }
+            } catch (_: SecurityException) {
+                null
+            }
 
         /** The SIM that Android uses for messages, or the first one if the user did not choose any. */
         fun default(): SimCard? {
@@ -70,9 +95,25 @@ class SimCards
 
         @SuppressLint("MissingPermission") // Checked in the first line, in a way that lint does not recognize.
         private fun subscriptions(): List<SubscriptionInfo> =
-            if (context.checkSelfPermission(READ_PHONE_STATE) == PERMISSION_GRANTED) {
+            if (known) {
                 context.getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList.orEmpty()
             } else {
                 emptyList()
             }
     }
+
+/**
+ * A SIM that is in the phone.
+ *
+ * It is not a data class on purpose: a generated `toString` would expose the number in logs.
+ *
+ * @property name the one that the user sees in Android.
+ * @property number `null` if the SIM does not have it.
+ */
+class SimDetails(
+    val slot: Int,
+    val subscriptionId: Int,
+    val name: String,
+    val operator: String?,
+    val number: String?,
+)

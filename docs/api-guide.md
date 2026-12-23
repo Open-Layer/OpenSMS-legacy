@@ -46,7 +46,7 @@ curl "$OPENSMS_URL/v1/messages" \
 |---|---|
 | `to` | The number of one person, or a list of numbers. Use `+` and the code of the country. Without them, the phone uses the country of its SIM. |
 | `message` | The text. A long one uses several SMS, and the carrier charges each one. |
-| `slot` | Optional. The slot of the SIM, from 0. `GET /v1/sims` lists them. |
+| `slot` | Optional. The slot of the SIM, from 0. Without it, the SIMs take turns. |
 | `reference` | Optional. What your system uses to find the operation later. |
 
 The phone stores the request and answers `202`:
@@ -120,9 +120,34 @@ curl "$OPENSMS_URL/v1/operations/op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b" \
 | `REJECTED` | The number is not valid or is not allowed. | Correct the number. |
 | `CANCELED` | It was canceled before it was sent. | Nothing. |
 
-Android does not say that the SIM has no credit. The messages usually end as `FAILED` with `unspecified`, but some carriers accept them and never deliver them. If several messages in a row fail, stop and check the credit.
+Android does not say that the SIM has no credit. The messages usually end as `FAILED` with `unspecified`, but some carriers accept them and never deliver them. After 3 failures in a row, OpenSMS stops using that SIM and shows a notification. Check the credit, and touch **Use it again** on the phone. The messages that failed are not sent again by themselves: retry them.
 
 The phone shows the same in **Settings > Local network API**: the totals, the operations, the messages, and the events and errors. It keeps them for 30 days.
+
+## SIMs
+
+With two SIMs, the messages take turns between them, so a list takes half the time and uses the credit of both. To use only one, turn off the other in **Settings > Local network API > SIM cards**, or send `slot` in the request.
+
+`GET /v1/sims` answers with the SIMs of the phone:
+
+```json
+{
+  "sims": [
+    {"slot": 0, "name": "Work", "operator": "Carrier", "status": "AVAILABLE", "enabled": true}
+  ]
+}
+```
+
+| Status | Meaning |
+|---|---|
+| `AVAILABLE` | It can send. |
+| `NO_SERVICE` | It has no signal, or the phone is in airplane mode. |
+| `PAUSED` | Its last 3 messages failed. Check its credit and continue on the phone. |
+| `ABSENT` | It is not in the phone anymore. |
+
+- If a request asks for a SIM that is `ABSENT` or that you turned off, the answer is `422`.
+- If the SIM is there but cannot send now, the message waits for it. Another SIM never replaces it.
+- If no SIM can send, the messages wait 24 hours, and then they are `FAILED` with `sim_unavailable`. You can change it on the phone, from 1 hour to 7 days.
 
 ## Cancel and retry
 

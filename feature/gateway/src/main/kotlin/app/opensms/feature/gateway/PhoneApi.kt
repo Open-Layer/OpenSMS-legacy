@@ -52,18 +52,18 @@ internal class PhoneApi
             }
         }
 
-        private fun sims(): JsonObject {
-            val default = messages.defaultSim()
-            return buildJsonObject {
+        private suspend fun sims(): JsonObject =
+            buildJsonObject {
                 putJsonArray("sims") {
                     messages.sims().forEach { sim ->
                         addJsonObject {
                             put("slot", sim.slot)
-                            put("name", sim.name)
-                            put("default", sim == default)
+                            put("name", sim.alias ?: sim.name)
+                            put("operator", sim.operator)
+                            put("status", sim.status.name)
+                            put("enabled", sim.enabled)
                         }
                     }
                 }
             }
-        }
     }

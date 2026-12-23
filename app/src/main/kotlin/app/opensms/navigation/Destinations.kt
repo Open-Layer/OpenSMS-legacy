@@ -70,6 +70,10 @@ data class ApiMessage(
     val id: String,
 ) : NavKey
 
+/** The SIMs that send the messages of the API. */
+@Serializable
+data object Sims : NavKey
+
 /** What happened to the messages of the API. */
 @Serializable
 data object Events : NavKey

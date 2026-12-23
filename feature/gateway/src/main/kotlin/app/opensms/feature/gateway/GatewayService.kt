@@ -9,13 +9,19 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import app.opensms.core.data.SimRecord
 import app.opensms.core.messaging.ApiMessages
+import app.opensms.core.messaging.SimPool
+import app.opensms.core.model.SimStatus
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -27,6 +33,9 @@ internal class GatewayService : Service() {
 
     @Inject
     lateinit var messages: ApiMessages
+
+    @Inject
+    lateinit var sims: SimPool
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val notifications by lazy { GatewayNotifications(this) }
@@ -50,6 +59,7 @@ internal class GatewayService : Service() {
             job =
                 scope.launch {
                     launch { gateway.status.collect { notifications.update(it) } }
+                    launch { paused().collect(notifications::showPaused) }
                     // Also without a network, because the messages were already accepted.
                     launch(Dispatchers.Default) { messages.serve() }
                     launch(Dispatchers.Default) { gateway.run() }.join()
@@ -64,6 +74,11 @@ internal class GatewayService : Service() {
         scope.cancel()
         super.onDestroy()
     }
+
+    private fun paused(): Flow<List<SimRecord>> =
+        sims.summaries
+            .map { list -> list.map { it.sim }.filter { it.status == SimStatus.PAUSED } }
+            .distinctUntilChangedBy { list -> list.map { it.slot } }
 
     /** @return `false` if Android does not allow it now, for example after it stopped the app. */
     private fun show(notification: Notification): Boolean =
