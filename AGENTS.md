@@ -70,8 +70,9 @@ decisions there.
 
 The v1 decisions are approved and recorded. The app sends,
 receives, shows and notifies SMS. The gateway sends SMS to
-one or many people, tells their status, cancels, retries
-and reads the history. MMS and webhooks do not exist yet.
+one or many people with one or two SIMs, tells their
+status, cancels, retries and reads the history. MMS and
+webhooks do not exist yet.
 
 Still pending:
 

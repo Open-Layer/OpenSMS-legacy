@@ -64,3 +64,4 @@ Link related ADRs when applicable.
 | [0018](0018-history-of-the-api.md) | How the API shows the history | Accepted, partly superseded by 0020 |
 | [0019](0019-no-sending-limits.md) | No limits of messages | Accepted |
 | [0020](0020-operations-and-bulk-sending.md) | Operations and bulk sending | Accepted |
+| [0021](0021-sim-selection.md) | SIM selection | Accepted |

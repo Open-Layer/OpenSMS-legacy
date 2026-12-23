@@ -22,6 +22,7 @@ import app.opensms.feature.gateway.MessagesScreen
 import app.opensms.feature.gateway.OperationScreen
 import app.opensms.feature.gateway.OperationsScreen
 import app.opensms.feature.gateway.ResumeGateway
+import app.opensms.feature.gateway.SimsScreen
 import app.opensms.feature.messaging.ConversationScreen
 import app.opensms.feature.messaging.ConversationsScreen
 import app.opensms.feature.messaging.NewMessageScreen
@@ -101,6 +102,8 @@ private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) 
             override fun openMessages(status: MessageStatus?) = backStack.open(ApiMessages(status))
 
             override fun openEvents() = backStack.open(Events)
+
+            override fun openSims() = backStack.open(Sims)
         }
     val openMessage = { id: String -> backStack.open(ApiMessage(id)) }
     entry<Gateway> { DashboardScreen(links, onBack = backStack::close) }
@@ -109,6 +112,7 @@ private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) 
     entry<Operation> { OperationScreen(it.id, onMessage = openMessage, onBack = backStack::close) }
     entry<ApiMessages> { MessagesScreen(it.status, onOpen = openMessage, onBack = backStack::close) }
     entry<ApiMessage> { MessageScreen(it.id, onBack = backStack::close) }
+    entry<Sims> { SimsScreen(onBack = backStack::close) }
     entry<Events> { EventsScreen(onOpen = openMessage, onBack = backStack::close) }
 }
 

@@ -6,6 +6,7 @@ import app.opensms.core.data.OperationRecord
 import app.opensms.core.data.OutgoingRepository
 import app.opensms.core.data.PartRecord
 import app.opensms.core.data.Prepared
+import app.opensms.core.data.Senders
 import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageAddress
 import app.opensms.core.model.MessageStatus
@@ -15,14 +16,18 @@ import app.opensms.core.telephony.MessageTransport
 import app.opensms.core.telephony.SendReport
 import app.opensms.core.telephony.SendReport.Outcome
 import app.opensms.core.telephony.SendReportHandler
-import app.opensms.core.telephony.SimCards
 import app.opensms.core.telephony.SmsRole
 import app.opensms.core.telephony.SmsRoleStatus
 import app.opensms.core.telephony.countSmsParts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -45,7 +50,7 @@ class SendQueue
         private val messages: OutgoingRepository,
         private val transport: MessageTransport,
         private val role: SmsRole,
-        private val sims: SimCards,
+        private val pool: SimPool,
         private val settings: SendingSettings,
         private val timer: QueueTimer,
     ) : SendReportHandler {
@@ -58,16 +63,26 @@ class SendQueue
         @Volatile
         internal var apiOpen = false
 
-        /** When the last message of a request with many people was sent, and how long the next one waits. */
-        private var lastBulk = 0L
-        private var bulkWait = 0L
-
         private val allowed: Boolean get() = role.status == SmsRoleStatus.HELD
 
         /** Continues the work of the previous run, and reacts when OpenSMS stops being the default app. */
+        @OptIn(ExperimentalCoroutinesApi::class)
         fun start(scope: CoroutineScope) {
             scope.launch { process() }
             scope.launch { role.changes.collect { process() } }
+            scope.launch {
+                // OpenSMS can read the SIMs only while it is the default app.
+                role.changes
+                    .map { }
+                    .onStart { emit(Unit) }
+                    .flatMapLatest { pool.changes }
+                    .conflate()
+                    .collect {
+                        // Also while the API is off, because the user can see them.
+                        pool.all()
+                        process()
+                    }
+            }
         }
 
         /**
@@ -137,8 +152,12 @@ class SendQueue
         internal suspend fun step(): Long? =
             exclusively {
                 advance()
-                val pending = messages.nextDue(timer.now, api = true, bulk = true) != null
-                bulkLeft().coerceAtLeast(SHORTEST_WAIT).takeIf { pending }
+                val ready = pool.ready()
+                val pending = messages.nextDue(timer.now, ready, free = ready) != null
+                pool.turns
+                    .shortestPause(ready)
+                    .coerceAtLeast(SHORTEST_WAIT)
+                    .takeIf { pending }
             }
 
         /** Sends what is due, and decides when to continue. */
@@ -188,9 +207,12 @@ class SendQueue
                 prepareOnce()
                 messages.storePending(timer.now)
                 do {
-                    val next = messages.nextDue(timer.now, api = apiOpen, bulk = bulkLeft() == 0L)
-                    next?.let { send(it) }
+                    val ready = if (apiOpen) pool.ready() else Senders.NONE
+                    val free = pool.turns.free(ready)
+                    val next = messages.nextDue(timer.now, ready, free)
+                    next?.let { send(it, pool.slotFor(it, if (it.bulk) free else ready)) }
                 } while (next != null)
+                if (apiOpen) closeOverdue()
             } else {
                 messages.withStatus(MessageStatus.QUEUED).forEach {
                     messages.changeStatus(it.with(MessageStatus.FAILED, timer.now, FailureReason.ROLE_LOST))
@@ -205,8 +227,13 @@ class SendQueue
             prepared = messages.closeAbandoned()
         }
 
-        /** If the clock of the phone changes, the next one does not wait. */
-        private fun bulkLeft(): Long = (lastBulk + bulkWait - timer.now).takeIf { it in 1..bulkWait } ?: 0
+        /** A SIM can be without signal, turned off or without credit for days. Its messages do not wait forever. */
+        private suspend fun closeOverdue() {
+            val limit = timer.now - settings.read().simWait * HOUR
+            pool.stoppedSince(limit).flatMap { messages.overdue(limit, it) }.forEach {
+                messages.changeStatus(it.with(MessageStatus.FAILED, timer.now, FailureReason.SIM_UNAVAILABLE))
+            }
+        }
 
         override suspend fun onReport(report: SendReport) =
             exclusively {
@@ -224,14 +251,12 @@ class SendQueue
                 }
             }
 
-        private suspend fun send(queued: MessageRecord) {
-            if (queued.bulk) {
-                lastBulk = timer.now
-                bulkWait = queued.segments * settings.read().interval * SECOND
-            }
-            val slot = queued.requestedSlot ?: sims.default()?.slot
-            val subscriptionId = sims.active().find { it.slot == slot }?.subscriptionId
-            val ready = messages.prepare(queued.copy(simSlot = slot), subscriptionId, timer.now)
+        private suspend fun send(
+            queued: MessageRecord,
+            slot: Int?,
+        ) {
+            if (queued.bulk) pool.turns.pause(slot, queued.segments * settings.read().interval * SECOND)
+            val ready = messages.prepare(queued.copy(simSlot = slot), pool.subscriptionId(slot), timer.now)
             if (ready == null) {
                 // If the message is still there, the message store failed.
                 val waiting = messages.find(queued.id)?.takeIf { it.status == MessageStatus.QUEUED }
@@ -288,7 +313,14 @@ class SendQueue
             failure: FailureReason? = null,
         ) {
             // Each part of a long message can confirm the same.
-            if (record.status != status) messages.update(record.with(status, timer.now, failure))
+            if (record.status == status) return
+            messages.update(record.with(status, timer.now, failure))
+            val ofApi = record.operationId != null
+            if (ofApi && failure == FailureReason.UNSPECIFIED &&
+                pool.stopIfFailing(record.simSlot)
+            ) {
+                wakeUps.trySend(Unit)
+            }
         }
 
         private suspend fun closeExpired() {
@@ -299,8 +331,14 @@ class SendQueue
         }
 
         private suspend fun schedule() {
+            val ready = if (apiOpen) pool.ready() else Senders.NONE
             val times =
-                listOfNotNull(messages.nextAttempt(api = apiOpen), messages.oldestInProgress()?.plus(REPORT_TIMEOUT))
+                listOfNotNull(
+                    messages.nextAttempt(ready),
+                    messages.oldestInProgress()?.plus(REPORT_TIMEOUT),
+                    // The phone says when a SIM is ready, but the time that they can wait also ends.
+                    if (apiOpen && messages.hasWaiting()) timer.now + SIM_CHECK else null,
+                )
             // A message can still be due if the store failed, so the alarm is never immediate.
             timer.setAlarm(times.minOrNull()?.coerceAtLeast(timer.now + MINUTE))
         }
@@ -313,6 +351,8 @@ class SendQueue
             private const val TAG = "OpenSMS"
             const val SECOND = 1_000L
             const val MINUTE = 60 * SECOND
+            const val HOUR = 60 * MINUTE
+            private const val SIM_CHECK = 15 * MINUTE
             private const val SHORTEST_WAIT = 100L
 
             /** Android reports the result in seconds, unless the phone restarts. */

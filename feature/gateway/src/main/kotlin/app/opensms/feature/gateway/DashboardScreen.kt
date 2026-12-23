@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.opensms.core.data.SimSummary
 import app.opensms.core.model.MessageStats
 import app.opensms.core.model.MessageStatus
 
@@ -28,7 +29,8 @@ fun DashboardScreen(
     val status by viewModel.status.collectAsStateWithLifecycle()
     val options by viewModel.options.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
-    DashboardLayout(status.takeIf { options.enabled }, stats, links, onBack, modifier)
+    val sims by viewModel.sims.collectAsStateWithLifecycle()
+    DashboardLayout(status.takeIf { options.enabled }, stats, sims.orEmpty(), links, onBack, modifier)
 }
 
 /**
@@ -39,6 +41,7 @@ fun DashboardScreen(
 private fun DashboardLayout(
     status: GatewayStatus?,
     stats: MessageStats?,
+    sims: List<SimSummary>,
     links: DashboardLinks,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -59,6 +62,9 @@ private fun DashboardLayout(
                 stats.total == 0 -> Message(stringResource(R.string.gateway_activity_empty))
                 else -> Stats(stats, onOpen = links::openMessages)
             }
+            Section(stringResource(R.string.gateway_sims))
+            sims.forEach { SimOption(it, onClick = links::openSims) }
+            if (sims.isEmpty()) Message(stringResource(R.string.gateway_sims_empty))
             Section(stringResource(R.string.gateway_activity))
             Option(
                 title = stringResource(R.string.gateway_operations),
@@ -91,6 +97,25 @@ private fun Stats(
 }
 
 @Composable
+private fun SimOption(
+    summary: SimSummary,
+    onClick: () -> Unit,
+) {
+    val sim = summary.sim
+    val stats = summary.stats
+    val status = stringResource(if (sim.enabled) sim.status.title() else R.string.gateway_sim_disabled)
+    val counts =
+        MessageStatus.entries
+            .filter { stats[it] > 0 }
+            .map { stringResource(R.string.gateway_count, stringResource(it.title()), stats[it]) }
+    Option(
+        title = stringResource(R.string.gateway_sim_named, sim.slot + 1, sim.title()),
+        detail = (listOf(status) + counts).joinToString(" · "),
+        onClick = onClick,
+    )
+}
+
+@Composable
 private fun GatewayStatus.summary(): String =
     when (this) {
         GatewayStatus.Off, GatewayStatus.Starting -> stringResource(R.string.gateway_starting)
@@ -112,11 +137,14 @@ private fun DashboardPreview() {
             override fun openMessages(status: MessageStatus?) = Unit
 
             override fun openEvents() = Unit
+
+            override fun openSims() = Unit
         }
     MaterialTheme {
         DashboardLayout(
             status = GatewayStatus.Running(listOf("http://192.168.1.20:8080")),
             stats = MessageStats(mapOf(MessageStatus.DELIVERED to 140, MessageStatus.FAILED to 2)),
+            sims = emptyList(),
             links = links,
             onBack = {},
         )

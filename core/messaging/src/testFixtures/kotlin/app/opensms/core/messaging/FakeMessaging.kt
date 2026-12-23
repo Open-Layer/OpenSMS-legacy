@@ -8,6 +8,7 @@ import app.opensms.core.model.OutgoingMessage
 import app.opensms.core.telephony.EmergencyNumbers
 import app.opensms.core.telephony.Handover
 import app.opensms.core.telephony.SimCards
+import app.opensms.core.telephony.SimMonitor
 import app.opensms.core.telephony.SmsRole
 import org.robolectric.Shadows.shadowOf
 import java.time.Clock
@@ -20,6 +21,9 @@ class FakeMessaging(
 ) {
     private val roles = shadowOf(application.getSystemService(RoleManager::class.java))
     private val sims = SimCards(application)
+    private val timer = QueueTimer(application, clock)
+
+    val pool = SimPool(sims, SimMonitor(application, sims), repositories.sims, SimTurns(RoundRobin(), timer), timer)
 
     val transport = RecordingTransport()
     val sent: List<OutgoingMessage> get() = transport.sent
@@ -42,14 +46,14 @@ class FakeMessaging(
             repositories.outgoing,
             transport,
             SmsRole(application),
-            sims,
+            pool,
             settings,
-            QueueTimer(application, clock),
+            timer,
         )
 
     fun newApi(queue: SendQueue = newQueue()): ApiMessages {
         val numbers = PhoneNumbers(destinations, Destinations(EmergencyNumbers(application)))
-        return ApiMessages(queue, repositories.operations, sender, numbers, clock)
+        return ApiMessages(queue, repositories.operations, sender, numbers, pool, clock)
     }
 
     /** Sends what the API has to send now, as while it is on. */

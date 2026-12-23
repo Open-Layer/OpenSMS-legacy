@@ -6,9 +6,10 @@ import app.opensms.core.data.MessageRecord
 import app.opensms.core.data.Operation
 import app.opensms.core.data.OperationRecord
 import app.opensms.core.data.Operations
+import app.opensms.core.data.SimRecord
 import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageStatus
-import app.opensms.core.model.SimCard
+import app.opensms.core.model.SimStatus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
@@ -48,6 +49,9 @@ sealed interface SendResult {
 
         SIM_UNAVAILABLE,
 
+        /** The user does not let the API use that SIM. */
+        SIM_DISABLED,
+
         /** The text does not fit in one message. */
         TOO_MANY_PARTS,
 
@@ -83,14 +87,14 @@ class ApiMessages
         private val operations: Operations,
         private val sender: MessageSender,
         private val numbers: PhoneNumbers,
+        private val pool: SimPool,
         private val clock: Clock,
     ) {
         /** Two simultaneous requests with the same key must not send two messages. */
         private val mutex = Mutex()
 
-        fun sims(): List<SimCard> = sender.sims()
-
-        fun defaultSim(): SimCard? = sender.defaultSim()
+        /** The SIMs that the phone has or had. */
+        suspend fun sims(): List<SimRecord> = pool.all()
 
         /** Sends the messages until it is cancelled. The ones that were not sent wait for the next time. */
         suspend fun serve() = queue.serve()
@@ -136,9 +140,10 @@ class ApiMessages
             val segments = sender.countParts(request.text)
             val country = sender.country(request.simSlot)
             val recipients = request.recipients.map { numbers.check(it, country) }.distinctBy { it.number }
+            val simProblem = request.simSlot?.let { slot -> problem(sims().find { it.slot == slot }) }
             return when {
-                request.simSlot != null && sims().none { it.slot == request.simSlot } -> {
-                    SendResult.Rejected.SIM_UNAVAILABLE
+                simProblem != null -> {
+                    simProblem
                 }
 
                 segments > MAX_PARTS -> {
@@ -154,6 +159,14 @@ class ApiMessages
                 }
             }
         }
+
+        /** A SIM without signal can send later, so its messages wait. */
+        private fun problem(sim: SimRecord?): SendResult.Rejected? =
+            when {
+                sim == null || sim.status == SimStatus.ABSENT -> SendResult.Rejected.SIM_UNAVAILABLE
+                !sim.enabled -> SendResult.Rejected.SIM_DISABLED
+                else -> null
+            }
 
         private suspend fun store(
             request: SendRequest,

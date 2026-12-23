@@ -9,7 +9,9 @@ import app.opensms.core.data.MessageFilter
 import app.opensms.core.data.Operation
 import app.opensms.core.data.OperationFilter
 import app.opensms.core.data.Operations
+import app.opensms.core.data.SimSummary
 import app.opensms.core.messaging.ApiMessages
+import app.opensms.core.messaging.SimPool
 import app.opensms.core.model.MessageStats
 import app.opensms.core.model.MessageStatus
 import dagger.assisted.Assisted
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -45,7 +48,7 @@ internal class ListSize {
 }
 
 /** It is `null` while it loads. */
-private fun <T> Flow<T>.whileVisible(model: ViewModel): StateFlow<T?> =
+internal fun <T> Flow<T>.whileVisible(model: ViewModel): StateFlow<T?> =
     stateIn(model.viewModelScope, SharingStarted.WhileSubscribed(KEEP_READY), null)
 
 /** Reads again after each change, but never faster than it can be read. */
@@ -63,10 +66,12 @@ internal class DashboardViewModel
         operations: Operations,
         gateway: Gateway,
         settings: GatewaySettings,
+        pool: SimPool,
     ) : ViewModel() {
         val status: StateFlow<GatewayStatus> = gateway.status
         val options: StateFlow<GatewayOptions> = settings.options
         val stats: StateFlow<MessageStats?> = operations.read { operations.stats() }.whileVisible(this)
+        val sims: StateFlow<List<SimSummary>?> = pool.summaries.onStart { pool.all() }.whileVisible(this)
     }
 
 @HiltViewModel

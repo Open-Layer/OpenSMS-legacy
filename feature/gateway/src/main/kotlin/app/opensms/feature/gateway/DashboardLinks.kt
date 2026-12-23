@@ -12,4 +12,6 @@ interface DashboardLinks {
     fun openMessages(status: MessageStatus?)
 
     fun openEvents()
+
+    fun openSims()
 }

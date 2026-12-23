@@ -55,17 +55,31 @@ class OutgoingRepository
         suspend fun waiting(operationId: String): List<MessageRecord> = dao.waiting(operationId)
 
         /**
-         * @param api whether to include the messages of the API.
-         * @param bulk whether to include the ones of a request with many messages. They go after the others.
+         * The messages that the user wrote do not depend on these SIMs.
+         *
+         * @param ready the SIMs that can send the messages of the API.
+         * @param free the ones that can send now the messages of a request with many people. They go after the others.
          */
         suspend fun nextDue(
             time: Long,
-            api: Boolean,
-            bulk: Boolean,
-        ): MessageRecord? = dao.nextDue(time, api, bulk)
+            ready: Senders,
+            free: Senders,
+        ): MessageRecord? = dao.nextDue(time, ready.any, ready.slots, free.any, free.slots)
 
-        /** @return when the next queued message has to be sent, if any. */
-        suspend fun nextAttempt(api: Boolean): Long? = dao.nextAttempt(api)
+        /** @return when the next queued message that these SIMs can send has to be sent, if any. */
+        suspend fun nextAttempt(ready: Senders): Long? = dao.nextAttempt(ready.any, ready.slots)
+
+        /** @return whether some message of the API has not been sent yet. */
+        suspend fun hasWaiting(): Boolean = dao.hasWaiting()
+
+        /**
+         * @param slot the SIM that they ask for, or `null` for the ones that do not ask for any.
+         * @return the messages of the API that wait since before that date.
+         */
+        suspend fun overdue(
+            time: Long,
+            slot: Int?,
+        ): List<MessageRecord> = dao.overdue(time, slot)
 
         /** @return since when a message has no result, if any. */
         suspend fun oldestInProgress(): Long? = dao.oldestInProgress()
@@ -219,6 +233,20 @@ class OutgoingRepository
             const val MAX_SQL_VARIABLES = 500
         }
     }
+
+/**
+ * The SIMs that can send messages of the API.
+ *
+ * @property any whether the messages that do not ask for a SIM can be sent.
+ */
+data class Senders(
+    val slots: List<Int>,
+    val any: Boolean = slots.isNotEmpty(),
+) {
+    companion object {
+        val NONE = Senders(emptyList())
+    }
+}
 
 /** A message that is in its conversation, with what Android needs to send it. */
 class Prepared(

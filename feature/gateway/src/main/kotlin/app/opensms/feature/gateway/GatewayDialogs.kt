@@ -76,6 +76,42 @@ internal fun NumberDialog(
     )
 }
 
+/** @param hint what is used if the user does not write anything. */
+@Composable
+internal fun TextDialog(
+    title: String,
+    value: String,
+    hint: String,
+    onChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val text = rememberTextFieldState(value, TextRange(0, value.length))
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                state = text,
+                modifier = Modifier.focusRequester(focus),
+                placeholder = { Text(hint) },
+                inputTransformation = InputTransformation.maxLength(MAX_TEXT),
+                lineLimits = TextFieldLineLimits.SingleLine,
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onChange(text.text.toString())
+                    onDismiss()
+                },
+            ) { Text(stringResource(R.string.gateway_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.gateway_cancel)) } },
+    )
+}
+
 /** Asks before doing something that the user must understand. */
 @Composable
 internal fun ConfirmDialog(
@@ -148,3 +184,5 @@ internal suspend fun Clipboard.copy(
 
 /** `ClipDescription.EXTRA_IS_SENSITIVE`, which exists since Android 13. */
 private const val IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+
+private const val MAX_TEXT = 40

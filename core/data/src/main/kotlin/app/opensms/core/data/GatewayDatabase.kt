@@ -22,9 +22,10 @@ import javax.inject.Singleton
         PartRecord::class,
         EventRecord::class,
         SettingRecord::class,
+        SimRecord::class,
     ],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 3, to = 4)],
 )
 internal abstract class GatewayDatabase : RoomDatabase() {
     abstract fun messages(): MessageDao
@@ -32,6 +33,8 @@ internal abstract class GatewayDatabase : RoomDatabase() {
     abstract fun operations(): OperationDao
 
     abstract fun settings(): SettingDao
+
+    abstract fun sims(): SimDao
 }
 
 @Module
@@ -61,4 +64,7 @@ internal object DatabaseModule {
 
     @Provides
     fun settings(database: GatewayDatabase): SettingDao = database.settings()
+
+    @Provides
+    fun sims(database: GatewayDatabase): SimDao = database.sims()
 }

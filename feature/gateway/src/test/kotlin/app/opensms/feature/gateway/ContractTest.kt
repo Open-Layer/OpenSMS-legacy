@@ -61,7 +61,10 @@ class ContractTest {
         FakeMessageStore.register()
         shadowOf(application).grantPermissions(Manifest.permission.READ_PHONE_STATE)
         shadowOf(application.getSystemService(SubscriptionManager::class.java))
-            .setActiveSubscriptionInfos(sim(id = 5, slot = 0, name = "Work"), sim(id = 8, slot = 1, name = "Home"))
+            .setActiveSubscriptionInfos(
+                sim(id = 5, slot = 0, name = "Work", operator = "Carrier"),
+                sim(id = 8, slot = 1, name = "Home"),
+            )
         runBlocking { server.start() }
     }
 
@@ -85,7 +88,9 @@ class ContractTest {
     private fun checkMessages() {
         assertEquals(200, call("GET /v1/health").status)
         assertEquals(
-            """{"sims":[{"slot":0,"name":"Work","default":true},{"slot":1,"name":"Home","default":false}]}""",
+            """{"sims":[""" +
+                """{"slot":0,"name":"Work","operator":"Carrier","status":"AVAILABLE","enabled":true},""" +
+                """{"slot":1,"name":"Home","operator":null,"status":"AVAILABLE","enabled":true}]}""",
             call("GET /v1/sims").body,
         )
 
@@ -122,6 +127,8 @@ class ContractTest {
     }
 
     private fun checkChanges() {
+        // With one SIM, only one message of the list is sent now.
+        useSecondSim(false)
         val receipt = send("""{"to":["+15555550101","+15555550102","+123"],"message":"Hello","slot":null}""").json()
         assertEquals(listOf("3", "2", "1"), listOf("total", "accepted", "rejected").map { receipt.text(it) })
         val operation = receipt.text("operationId")
@@ -148,7 +155,10 @@ class ContractTest {
         assertProblem(409, "not_cancelable", call("POST /v1/operations/{id}/cancel", id = sent))
         MESSAGES.forEach { assertProblem(404, "message_not_found", call(it, id = "other")) }
         OPERATIONS.forEach { assertProblem(404, "operation_not_found", call(it, id = "other")) }
+        useSecondSim(true)
     }
+
+    private fun useSecondSim(use: Boolean) = runBlocking { messaging.pool.enable(slot = 1, enabled = use) }
 
     private fun checkErrors() {
         val message = """{"to":"+15555550101","message":"Hello"}"""
@@ -172,6 +182,9 @@ class ContractTest {
         assertProblem(422, "invalid_slot", send("""{"to":"+15555550101","message":"Hello","slot":"1"}"""))
         assertProblem(422, "invalid_reference", send("""{"to":"+15555550101","message":"Hello","reference":""}"""))
         assertProblem(422, "sim_not_available", send("""{"to":"+15555550101","message":"Hello","slot":2}"""))
+        useSecondSim(false)
+        assertProblem(422, "sim_disabled", send("""{"to":"+15555550101","message":"Hello","slot":1}"""))
+        useSecondSim(true)
         assertProblem(422, "emergency_number", send("""{"to":"911","message":"Hello"}"""))
         assertProblem(422, "destination_not_allowed", send("""{"to":"24273","message":"Hello"}"""))
         assertProblem(422, "no_valid_recipient", send("""{"to":["911","24273"],"message":"Hello"}"""))
@@ -248,7 +261,7 @@ class ContractTest {
     fun `a client can read its messages in pages and filter them`() {
         val people = List(5) { "+1555555010$it" }
         val list = people.joinToString { "\"$it\"" }
-        val first = send("""{"to":[$list],"message":"Hello","reference":"many"}""").json().text("operationId")
+        val first = send("""{"to":[$list],"message":"Hello","slot":0,"reference":"many"}""").json().text("operationId")
         clock.now += Duration.ofSeconds(1)
         val second = send("""{"to":"+15555550101","message":"Bye","slot":1}""").json().text("operationId")
         sendDue()
@@ -427,11 +440,13 @@ class ContractTest {
         id: Int,
         slot: Int,
         name: String,
+        operator: String? = null,
     ) = SubscriptionInfoBuilder
         .newBuilder()
         .setId(id)
         .setSimSlotIndex(slot)
         .setDisplayName(name)
+        .setCarrierName(operator)
         .buildSubscriptionInfo()
 
     private companion object {

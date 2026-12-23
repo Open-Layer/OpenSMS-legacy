@@ -187,7 +187,7 @@ paths:
           description: |
             The phone did not accept the request: `unknown_field`, `invalid_recipient`, `no_valid_recipient`,
             `invalid_message`, `message_too_long`, `invalid_slot`, `invalid_reference`, `sim_not_available`,
-            `emergency_number`, `destination_not_allowed` or `idempotency_key_reused`.
+            `sim_disabled`, `emergency_number`, `destination_not_allowed` or `idempotency_key_reused`.
           content:
             application/problem+json:
               schema:
@@ -487,9 +487,13 @@ paths:
   /v1/sims:
     get:
       operationId: getSims
-      summary: The SIMs that can send now
+      summary: The SIMs of the phone
       description: |
-        It is empty if the user did not allow OpenSMS to read them. Messages then use the default SIM.
+        A message that does not ask for a SIM uses the ones that are `AVAILABLE` and `enabled`, in turns. If there is
+        none, it waits. The user chooses for how long on the phone, and it is 24 hours by default. Then, it is `FAILED`.
+
+        A SIM that was removed is still in the list, as `ABSENT`. The list is empty if OpenSMS cannot read the SIMs.
+        Messages then use the one that Android chooses.
       responses:
         "200":
           description: The SIMs, in the order of their slots.
@@ -739,7 +743,8 @@ components:
           type: [integer, "null"]
           minimum: 0
           description: |
-            The SIM: `0` for the first slot and `1` for the second one, as in `/v1/sims`. Without it, the phone chooses.
+            The SIM: `0` for the first slot and `1` for the second one, as in `/v1/sims`. Without it, the SIMs take
+            turns. If that SIM cannot send now, the message waits for it, and another one never replaces it.
         reference:
           type: [string, "null"]
           maxLength: 255
@@ -1172,7 +1177,9 @@ components:
       required:
         - slot
         - name
-        - default
+        - operator
+        - status
+        - enabled
       properties:
         slot:
           type: integer
@@ -1180,10 +1187,26 @@ components:
           description: "`0` for the first SIM and `1` for the second one."
         name:
           type: string
-          description: The name that the phone shows.
-        default:
+          description: The name that the user wrote in OpenSMS, or the one of Android.
+        operator:
+          type: [string, "null"]
+          description: The carrier, if the SIM says it.
+        status:
+          type: string
+          enum:
+            - AVAILABLE
+            - NO_SERVICE
+            - PAUSED
+            - ABSENT
+          description: |
+            - `AVAILABLE`: it can send.
+            - `NO_SERVICE`: it has no signal, or the phone is in airplane mode.
+            - `PAUSED`: several messages in a row failed, for example because it has no credit. The user has to resume
+              it on the phone.
+            - `ABSENT`: it is not in the phone.
+        enabled:
           type: boolean
-          description: Whether it is the one that the phone uses if the request does not choose any.
+          description: Whether the user lets the API use it.
     Sims:
       type: object
       additionalProperties: false
@@ -1239,6 +1262,7 @@ components:
             - operation_not_found
             - phone_not_ready
             - request_too_large
+            - sim_disabled
             - sim_not_available
             - too_many_failed_attempts
             - unauthorized

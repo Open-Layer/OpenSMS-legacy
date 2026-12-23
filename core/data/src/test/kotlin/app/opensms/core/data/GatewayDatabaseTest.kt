@@ -77,6 +77,29 @@ class GatewayDatabaseTest {
             }
         }
 
+    @Test
+    fun `the operations are still there after adding the SIMs`() =
+        runTest {
+            create(version = 3) {
+                execSQL(
+                    "INSERT INTO operations (id, text, client, contentHash, createdAt) " +
+                        "VALUES ('op', 'hello', 'x', 'x', 1)",
+                )
+            }
+
+            val database = DatabaseModule.open(application, NAME)
+
+            assertEquals(
+                "hello",
+                database
+                    .operations()
+                    .find("op")
+                    ?.text,
+            )
+            assertEquals(emptyList<SimRecord>(), database.sims().all())
+            database.close()
+        }
+
     private suspend fun open(block: suspend (MessageDao, OperationDao) -> Unit) {
         val database = DatabaseModule.open(application, NAME)
         block(database.messages(), database.operations())

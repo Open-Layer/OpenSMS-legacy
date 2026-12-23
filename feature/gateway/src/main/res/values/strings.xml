@@ -121,6 +121,30 @@
     <string name="gateway_failure_number">The number is not valid.</string>
     <string name="gateway_failure_emergency">The API never sends to emergency numbers.</string>
     <string name="gateway_failure_special">Short and premium numbers need your permission.</string>
+    <string name="gateway_sims">SIM cards</string>
+    <string name="gateway_sims_empty">OpenSMS cannot find any SIM. Check that it is the default messaging app.</string>
+    <string name="gateway_sims_turns">The SIMs take turns, one message each. A system can also ask for one of them.</string>
+    <string name="gateway_sim_named">SIM %1$d: %2$s</string>
+    <string name="gateway_count">%1$s: %2$d</string>
+    <string name="gateway_sim_use">Use it in the API</string>
+    <string name="gateway_sim_use_detail">If it is off, only you can send with this SIM.</string>
+    <string name="gateway_sim_name">Name</string>
+    <string name="gateway_sim_rename">Change the name</string>
+    <string name="gateway_sim_operator">Carrier</string>
+    <string name="gateway_sim_number">Number</string>
+    <string name="gateway_sim_number_unknown">The SIM does not say it</string>
+    <string name="gateway_sim_last_use">Last use</string>
+    <string name="gateway_sim_available">Available</string>
+    <string name="gateway_sim_no_service">No signal</string>
+    <string name="gateway_sim_paused">Paused</string>
+    <string name="gateway_sim_absent">Not in the phone</string>
+    <string name="gateway_sim_disabled">Not used in the API</string>
+    <string name="gateway_sim_paused_detail">The last 3 messages failed. Check its credit and use it again from OpenSMS.</string>
+    <string name="gateway_sim_resume">Use it again</string>
+    <string name="gateway_paused_channel">Paused SIMs</string>
+    <string name="gateway_paused_title">%1$s stopped sending</string>
+    <string name="gateway_sim_wait">Wait for a SIM</string>
+    <string name="gateway_sim_wait_hours">Hours to wait for a SIM</string>
     <plurals name="gateway_total">
         <item quantity="one">%d message</item>
         <item quantity="other">%d messages</item>
@@ -136,5 +160,9 @@
     <plurals name="gateway_cancel_operation_detail">
         <item quantity="one">%d message will not be sent. This cannot be undone.</item>
         <item quantity="other">%d messages will not be sent. This cannot be undone.</item>
+    </plurals>
+    <plurals name="gateway_sim_wait_detail">
+        <item quantity="one">%d hour, if none of them can send. Then the message fails</item>
+        <item quantity="other">%d hours, if none of them can send. Then the message fails</item>
     </plurals>
 </resources>
