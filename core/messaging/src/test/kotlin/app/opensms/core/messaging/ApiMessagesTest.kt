@@ -232,7 +232,7 @@ class ApiMessagesTest {
     fun `while the API is on, the queue does not need anything else to continue`() =
         runBlocking {
             messaging.settings.setInterval(1)
-            val service = launch(Dispatchers.Default) { messaging.newQueue().serve() }
+            val service = launch(Dispatchers.Default) { api.serve() }
             // The clock of this test does not move, so only the first one can be sent.
             accept(request(to = people(2)))
             withTimeout(10_000) { while (messaging.sent.isEmpty()) delay(10) }
