@@ -10,7 +10,7 @@ info:
   description: |
     Send SMS through an Android phone that runs OpenSMS, from the same local network.
 
-    The phone shows its address, and the token, in Settings > Local network API. The API is off by default.
+    The phone shows its address, and the API keys, in Settings > Local network API. The API is off by default.
 
     **The API does not encrypt what it sends.** Use it only on a network that you trust, or through a VPN.
 
@@ -31,13 +31,13 @@ servers:
       port:
         default: "8080"
 security:
-  - token: []
+  - apiKey: []
 paths:
   /v1/health:
     get:
       operationId: getHealth
       summary: Whether the API is running
-      description: It does not need the token and has no personal data.
+      description: It does not need an API key and has no personal data.
       security: []
       responses:
         "200":
@@ -48,12 +48,15 @@ paths:
                 $ref: "#/components/schemas/Health"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/status:
     get:
       operationId: getStatus
       summary: The state of the app
       description: |
-        How many messages of the API there are, by status. It includes the ones of the last 30 days.
+        How many messages of the API there are, by status. It includes the ones that the phone keeps, 30 days by
+        default.
       responses:
         "200":
           description: The state of the app.
@@ -509,10 +512,10 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
 components:
   securitySchemes:
-    token:
+    apiKey:
       type: http
       scheme: bearer
-      description: The token that the phone shows once, when it is created.
+      description: An API key. The user creates it on the phone, which shows it only once.
   parameters:
     MessageId:
       name: id
@@ -653,7 +656,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     Unauthorized:
-      description: "`unauthorized`: the token is missing or is not valid."
+      description: "`unauthorized`: the API key is missing or is not valid."
       headers:
         WWW-Authenticate:
           schema:
@@ -672,7 +675,9 @@ components:
             $ref: "#/components/schemas/Problem"
     TooManyRequests:
       description: |
-        `too_many_failed_attempts`: 10 wrong tokens block the address of the client for 15 minutes.
+        `too_many_requests`: the address of the client sent more than 300 requests in one minute. It does not limit the
+        SMS: one request can have many recipients. `too_many_failed_attempts`: 10 wrong API keys block the address of
+        the client for 15 minutes.
       headers:
         Retry-After:
           description: Seconds to wait.
@@ -1264,6 +1269,7 @@ components:
             - request_too_large
             - sim_disabled
             - sim_not_available
+            - too_many_requests
             - too_many_failed_attempts
             - unauthorized
             - unknown_field

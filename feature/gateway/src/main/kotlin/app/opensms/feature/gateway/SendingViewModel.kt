@@ -22,7 +22,8 @@ internal class SendingViewModel
     ) : ViewModel() {
         val options: StateFlow<SendingOptions> =
             settings.options.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), SendingOptions())
-        val specialNumbers: StateFlow<Boolean> = destinations.specialNumbers
+        val specialNumbers: StateFlow<Boolean> =
+            destinations.specialNumbers.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
 
         fun setInterval(seconds: Int) {
             viewModelScope.launch { settings.setInterval(seconds) }
@@ -32,5 +33,7 @@ internal class SendingViewModel
             viewModelScope.launch { settings.setAttempts(attempts) }
         }
 
-        fun allowSpecialNumbers(allowed: Boolean) = destinations.allowSpecialNumbers(allowed)
+        fun allowSpecialNumbers(allowed: Boolean) {
+            viewModelScope.launch { destinations.allowSpecialNumbers(allowed) }
+        }
     }

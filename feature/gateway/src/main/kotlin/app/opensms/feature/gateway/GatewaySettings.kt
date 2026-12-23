@@ -2,19 +2,25 @@ package app.opensms.feature.gateway
 
 import android.content.Context
 import android.provider.Settings
-import androidx.core.content.edit
+import app.opensms.core.data.AuditLog
+import app.opensms.core.data.SettingsStore
+import app.opensms.core.model.AuditAction
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * What the user chose for the API. Only the phone can change it.
+ * What the user chose for the API.
  *
- * @property enabled whether the user turned on the API. It can be on without a network.
- * @property vpn whether the API is also available in the VPNs of the phone.
- * @property startOnBoot whether it is turned on again after the phone restarts.
+ * @property enabled whether the user turned it on. After a reboot it is `false`, unless [startOnBoot].
+ * @property vpn whether the clients can also come from a VPN of the phone.
  * @property history whether the clients can read all the messages of the phone.
  */
 internal data class GatewayOptions(
@@ -37,47 +43,67 @@ internal class GatewaySettings
     @Inject
     constructor(
         @ApplicationContext context: Context,
+        private val store: SettingsStore,
+        private val audit: AuditLog,
+        private val clock: Clock,
     ) {
         /** Android can announce a reboot that did not happen, so this counts them. */
         private val boots = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
-        private val file = context.getSharedPreferences("gateway", Context.MODE_PRIVATE)
-        private val _options = MutableStateFlow(read())
-        val options: StateFlow<GatewayOptions> = _options
+        private val mutex = Mutex()
 
-        @Synchronized
-        fun update(change: (GatewayOptions) -> GatewayOptions) {
-            val options = change(_options.value)
-            require(options.port in GatewayOptions.PORTS) { "The port is not valid" }
-            file.edit {
-                putBoolean(ENABLED, options.enabled)
-                putInt(PORT, options.port)
-                putBoolean(VPN, options.vpn)
-                putBoolean(START_ON_BOOT, options.startOnBoot)
-                putBoolean(HISTORY, options.history)
-                putInt(BOOTS, boots)
+        val options: Flow<GatewayOptions> = store.all.map(::read).distinctUntilChanged()
+
+        suspend fun read(): GatewayOptions = options.first()
+
+        suspend fun update(change: (GatewayOptions) -> GatewayOptions) =
+            mutex.withLock {
+                val previous = read()
+                val options = change(previous)
+                require(options.port in GatewayOptions.PORTS) { "The port is not valid" }
+                store.save(
+                    mapOf(
+                        ENABLED to options.enabled.toString(),
+                        PORT to options.port.toString(),
+                        VPN to options.vpn.toString(),
+                        START_ON_BOOT to options.startOnBoot.toString(),
+                        HISTORY to options.history.toString(),
+                        BOOTS to boots.toString(),
+                    ),
+                )
+                changes(previous, options).forEach { audit.add(it, clock.millis()) }
             }
-            _options.value = options
-        }
 
-        private fun read(): GatewayOptions {
+        /** Only what changes who can use the API, or what they can do. */
+        private fun changes(
+            old: GatewayOptions,
+            new: GatewayOptions,
+        ): List<AuditAction> =
+            listOfNotNull(
+                (if (new.enabled) AuditAction.API_ON else AuditAction.API_OFF).takeIf { new.enabled != old.enabled },
+                (if (new.vpn) AuditAction.VPN_ON else AuditAction.VPN_OFF).takeIf { new.vpn != old.vpn },
+                (if (new.history) AuditAction.HISTORY_ON else AuditAction.HISTORY_OFF)
+                    .takeIf { new.history != old.history },
+            )
+
+        private fun read(all: Map<String, String>): GatewayOptions {
             val default = GatewayOptions()
-            val startOnBoot = file.getBoolean(START_ON_BOOT, default.startOnBoot)
-            val rebooted = file.getInt(BOOTS, boots) != boots
+            val startOnBoot = all[START_ON_BOOT].toBoolean()
+            val rebooted = all[BOOTS].let { it != null && it != boots.toString() }
             return GatewayOptions(
-                enabled = file.getBoolean(ENABLED, default.enabled) && (startOnBoot || !rebooted),
-                port = file.getInt(PORT, default.port),
-                vpn = file.getBoolean(VPN, default.vpn),
+                enabled = all[ENABLED].toBoolean() && (startOnBoot || !rebooted),
+                port = all[PORT]?.toIntOrNull() ?: default.port,
+                vpn = all[VPN].toBoolean(),
                 startOnBoot = startOnBoot,
-                history = file.getBoolean(HISTORY, default.history),
+                history = all[HISTORY].toBoolean(),
             )
         }
 
         private companion object {
-            const val ENABLED = "enabled"
-            const val PORT = "port"
-            const val VPN = "vpn"
-            const val START_ON_BOOT = "start_on_boot"
-            const val HISTORY = "history"
-            const val BOOTS = "boots"
+            const val ENABLED = "api_enabled"
+            const val PORT = "api_port"
+            const val VPN = "api_vpn"
+            const val START_ON_BOOT = "api_start_on_boot"
+            const val HISTORY = "api_history"
+            const val BOOTS = "api_boots"
         }
     }

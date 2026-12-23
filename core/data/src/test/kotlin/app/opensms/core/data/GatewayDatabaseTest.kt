@@ -3,12 +3,15 @@ package app.opensms.core.data
 import android.app.Application
 import android.content.ContentUris
 import android.content.ContentValues
+import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.provider.Telephony.Sms
+import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageStatus
 import app.opensms.core.model.OperationStatus
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -99,6 +102,61 @@ class GatewayDatabaseTest {
             assertEquals(emptyList<SimRecord>(), database.sims().all())
             database.close()
         }
+
+    @Test
+    fun `the token of the first versions becomes a key, and the settings are the same`() =
+        runTest {
+            create(version = 4) {
+                execSQL("INSERT INTO settings VALUES ('sim_wait', '48')")
+                execSQL("INSERT INTO operations (id, client, createdAt) VALUES ('op', 'x', 1)")
+            }
+            file("gateway").edit {
+                putBoolean("enabled", true)
+                putInt("port", 9000)
+                putBoolean("history", true)
+                putInt("boots", 7)
+            }
+            file("gateway_token").edit {
+                putString("hash", "abc=")
+                putLong("created_at", 5)
+            }
+            file("send_limits").edit { putBoolean("special_numbers", true) }
+
+            val database = DatabaseModule.open(application, NAME)
+
+            assertEquals(
+                mapOf(
+                    "sim_wait" to "48",
+                    "api_enabled" to "true",
+                    "api_port" to "9000",
+                    "api_vpn" to "false",
+                    "api_start_on_boot" to "false",
+                    "api_history" to "true",
+                    "api_boots" to "7",
+                    "special_numbers" to "true",
+                ),
+                SettingsStore(database.settings()).read(),
+            )
+            val key = checkNotNull(database.keys().withHash("abc="))
+            assertEquals(ApiKeyRecord("key_first", name = null, hash = "abc=", createdAt = 5), key)
+            assertNull(database.operations().find("op")?.apiKeyId)
+            listOf("gateway", "gateway_token", "send_limits").forEach { assertEquals(0, file(it).all.size) }
+            database.close()
+        }
+
+    @Test
+    fun `without a token there are no keys after the update`() =
+        runTest {
+            create(version = 4) {}
+
+            val database = DatabaseModule.open(application, NAME)
+
+            assertEquals(emptyList<ApiKeyRecord>(), database.keys().all().first())
+            assertEquals("false", SettingsStore(database.settings()).read()["api_enabled"])
+            database.close()
+        }
+
+    private fun file(name: String) = application.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     private suspend fun open(block: suspend (MessageDao, OperationDao) -> Unit) {
         val database = DatabaseModule.open(application, NAME)

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.opensms.core.data.ApiKeyRecord
 import app.opensms.core.data.Operation
 import app.opensms.core.model.MessageStatus
 
@@ -77,13 +78,14 @@ fun OperationScreen(
     val viewModel = hiltViewModel<OperationViewModel, OperationViewModel.Factory> { it.create(id) }
     val operation by viewModel.operation.collectAsStateWithLifecycle()
     val messages by viewModel.list.collectAsStateWithLifecycle()
+    val key by viewModel.key.collectAsStateWithLifecycle()
     Page(stringResource(R.string.gateway_operation), onBack, modifier) { padding ->
         GrowingList(
             items = messages,
             key = { it.record.id },
             onMore = viewModel.size::grow,
             padding = padding,
-            header = { operation?.let { Summary(it, onCancel = viewModel::cancel) } },
+            header = { operation?.let { Summary(it, key, onCancel = viewModel::cancel) } },
         ) { MessageItem(it, onClick = { onMessage(it.record.id) }) }
     }
 }
@@ -91,6 +93,7 @@ fun OperationScreen(
 @Composable
 private fun Summary(
     operation: Operation,
+    key: ApiKeyRecord?,
     onCancel: () -> Unit,
 ) {
     var canceling by rememberSaveable { mutableStateOf(false) }
@@ -107,7 +110,7 @@ private fun Summary(
         }
         Detail(R.string.gateway_date, dateOf(operation.record.createdAt))
         operation.record.reference?.let { Detail(R.string.gateway_reference, it) }
-        Detail(R.string.gateway_client, operation.record.client)
+        Detail(R.string.gateway_client, listOfNotNull(operation.record.client, key?.title()).joinToString(" · "))
         if (waiting > 0) {
             TextButton(onClick = { canceling = true }, modifier = Modifier.padding(horizontal = 4.dp)) {
                 Text(stringResource(R.string.gateway_cancel_operation))

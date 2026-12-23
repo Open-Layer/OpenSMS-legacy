@@ -52,31 +52,30 @@ internal class Gateway
         private val settings: GatewaySettings,
         private val networks: LocalNetworks,
         private val access: MessagingAccess,
-        private val token: GatewayToken,
+        private val keys: ApiKeys,
         private val api: GatewayApi,
     ) {
         private val _status = MutableStateFlow<GatewayStatus>(GatewayStatus.Off)
         val status: StateFlow<GatewayStatus> = _status
 
         /** Whether it has to be running. */
-        val wanted: Boolean
-            get() = settings.options.value.enabled && token.createdAt.value != null && access.allowed
+        suspend fun wanted(): Boolean = settings.read().enabled && access.allowed
 
-        /** It needs a token. */
-        fun turnOn() {
-            checkNotNull(token.createdAt.value) { "There is no token" }
+        /** It needs a key. */
+        suspend fun turnOn() {
+            check(keys.exist()) { "There are no keys" }
             settings.update { it.copy(enabled = true) }
             resume()
         }
 
-        fun turnOff() {
+        suspend fun turnOff() {
             settings.update { it.copy(enabled = false) }
             context.stopService(GatewayService.intent(context))
         }
 
         /** Android can forbid it if the user is not looking at the app. Then, it stays off until the user opens it. */
-        fun resume() {
-            if (!wanted) return
+        suspend fun resume() {
+            if (!wanted()) return
             try {
                 ContextCompat.startForegroundService(context, GatewayService.intent(context))
             } catch (e: IllegalStateException) {

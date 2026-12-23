@@ -4,13 +4,13 @@ OpenSMS turns an Android phone into an SMS gateway for your own systems. They se
 
 [openapi.yaml](openapi.yaml) is the complete reference. You can open it in any OpenAPI viewer or generate a client from it.
 
-> **The API does not encrypt what it sends.** Someone else on the same network could read the messages and the token. Use it only on a network that you trust, or through a VPN.
+> **The API does not encrypt what it sends.** Someone else on the same network could read the messages and the API key. Use it only on a network that you trust, or through a VPN.
 
 ## Turn it on
 
 1. Connect the phone and your system to the same network.
 2. In OpenSMS, open **Settings > Local network API > API settings** and turn it on.
-3. Copy the token. The phone shows it only once. If you lose it, or if someone else could have read it, create another one: the previous one stops working.
+3. Copy the API key. The phone shows it only once.
 4. Prevent Android from stopping the app, with the steps that the same screen shows for your phone.
 
 The screen shows the address of the phone, such as `http://192.168.1.20:8080`. Reserve that address in your router, so that it does not change.
@@ -19,12 +19,20 @@ The examples use these variables:
 
 ```bash
 export OPENSMS_URL="http://192.168.1.20:8080"
-export OPENSMS_TOKEN="the token of the phone"
+export OPENSMS_API_KEY="the key of the phone"
 ```
+
+## Use a key for each system
+
+In **API settings > API keys** you can create a key for each system, with a name. All of them can do the same.
+
+- If you lose a key, or if someone else could have read it, replace it: the previous value stops working at once.
+- If a system does not need the API anymore, revoke its key. The others keep working.
+- The phone shows when each key was used, which one sent each operation, and in **Security log**, what changed and which addresses were blocked.
 
 ## Check the connection
 
-It does not need the token.
+It does not need the API key.
 
 ```bash
 curl "$OPENSMS_URL/v1/health"
@@ -36,7 +44,7 @@ The answer is `{"status":"ok"}`.
 
 ```bash
 curl "$OPENSMS_URL/v1/messages" \
-  -H "Authorization: Bearer $OPENSMS_TOKEN" \
+  -H "Authorization: Bearer $OPENSMS_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-1024" \
   -d '{"to": "+15555550100", "message": "Your order is ready"}'
@@ -72,7 +80,7 @@ Use a list in the same request:
 
 ```bash
 curl "$OPENSMS_URL/v1/messages" \
-  -H "Authorization: Bearer $OPENSMS_TOKEN" \
+  -H "Authorization: Bearer $OPENSMS_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: notice-12" \
   -d '{
@@ -92,7 +100,7 @@ curl "$OPENSMS_URL/v1/messages" \
 
 ```bash
 curl "$OPENSMS_URL/v1/operations/op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b" \
-  -H "Authorization: Bearer $OPENSMS_TOKEN"
+  -H "Authorization: Bearer $OPENSMS_API_KEY"
 ```
 
 `stats` has how many messages have each status, and `status` summarizes them:
@@ -122,7 +130,7 @@ curl "$OPENSMS_URL/v1/operations/op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b" \
 
 Android does not say that the SIM has no credit. The messages usually end as `FAILED` with `unspecified`, but some carriers accept them and never deliver them. After 3 failures in a row, OpenSMS stops using that SIM and shows a notification. Check the credit, and touch **Use it again** on the phone. The messages that failed are not sent again by themselves: retry them.
 
-The phone shows the same in **Settings > Local network API**: the totals, the operations, the messages, and the events and errors. It keeps them for 30 days.
+The phone shows the same in **Settings > Local network API**: the totals, the operations, the messages, and the events and errors. It keeps them for 30 days, which you can change in **API settings > Keep the activity**.
 
 ## SIMs
 
@@ -167,7 +175,7 @@ The phone also tries again by itself when there is no signal, up to 5 times. You
 
 ```bash
 curl --get "$OPENSMS_URL/v1/messages" \
-  -H "Authorization: Bearer $OPENSMS_TOKEN" \
+  -H "Authorization: Bearer $OPENSMS_API_KEY" \
   --data-urlencode "status=FAILED" \
   --data-urlencode "sentSince=2026-01-31T00:00:00Z"
 ```
@@ -190,17 +198,19 @@ The lists go from the newest request to the oldest. If `pagination.nextCursor` i
 
 By default, a system can only read the messages that were sent through the API. To read all the SMS, turn on **Allow reading all your SMS** in **API settings**. Only the phone can change it.
 
-> Any system with the token will be able to read private conversations and verification codes. Turn it on only if you need it.
+> Any system with an API key will be able to read private conversations and verification codes. Turn it on only if you need it.
 
 `GET /v1/conversations` lists the conversations, and `GET /v1/conversations/{id}/messages` reads one of them, with the filters `direction` (`incoming` or `outgoing`), `status`, `since` and `before`. The groups and the MMS are not included.
 
 ## How much you can send
 
-OpenSMS has no limit of messages, so protect the token: anyone who has it can spend all the balance of your SIM. If someone else could have read it, replace it on the phone.
+OpenSMS has no limit of messages, so protect the API keys: anyone who has one can spend all the balance of your SIM.
 
 Carriers can block a line that sends the same text to many people, and many countries require the consent of each person. Keep the pause between the messages of a list, and check your balance before a long one. On Android 10 to 12, the phone can also ask you for confirmation if an app sends more than 30 SMS in one minute.
 
 The API never sends to emergency numbers. Short codes and premium numbers need your permission, on the phone.
+
+An address can send 300 requests in one minute. It does not limit the SMS: use one request with the complete list, not one for each person.
 
 ## Errors
 
@@ -218,15 +228,15 @@ They have the format of [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Use 
 | Status | `code` | Solution |
 |---|---|---|
 | 400 | `invalid_json`, `invalid_idempotency_key`, `invalid_parameter` | Correct the request. |
-| 401 | `unauthorized` | Check the token. After 10 wrong ones, the phone blocks the address for 15 minutes. |
+| 401 | `unauthorized` | Check the API key. After 10 wrong ones, the phone blocks the address for 15 minutes. |
 | 403 | `host_not_allowed` | Use the address and the port that the phone shows, not a name. |
 | 403 | `address_not_allowed` | Connect from the same network. To use a VPN, allow it on the phone. |
 | 403 | `history_not_allowed` | Allow reading the history on the phone. |
-| 404 | `message_not_found`, `operation_not_found`, `conversation_not_found` | It does not exist, or it is older than 30 days. |
+| 404 | `message_not_found`, `operation_not_found`, `conversation_not_found` | It does not exist, or the phone does not keep it anymore. |
 | 409 | `not_cancelable`, `not_retryable` | Read the message again: its status changed. |
 | 413 | `request_too_large` | Divide the list. A request can have 1 MiB, about 60,000 numbers. |
 | 422 | `invalid_recipient`, `invalid_message`, `message_too_long` and others | Correct the request. |
-| 429 | `too_many_failed_attempts` | Wait for the seconds of `Retry-After`. |
+| 429 | `too_many_requests`, `too_many_failed_attempts` | Wait for the seconds of `Retry-After`. |
 | 503 | `phone_not_ready` | Repeat the request with the same key. OpenSMS must be the default messaging app. |
 
 If there is no answer, check that the phone is on, in the same network, and that its address did not change. Some Wi-Fi networks for guests do not let the devices see each other.
@@ -243,11 +253,11 @@ import urllib.error
 import urllib.request
 
 URL = os.environ["OPENSMS_URL"]
-TOKEN = os.environ["OPENSMS_TOKEN"]
+API_KEY = os.environ["OPENSMS_API_KEY"]
 
 
 def call(method, path, body=None, key=None):
-    headers = {"Authorization": f"Bearer {TOKEN}"}
+    headers = {"Authorization": f"Bearer {API_KEY}"}
     if body is not None:
         headers["Content-Type"] = "application/json"
         headers["Idempotency-Key"] = key

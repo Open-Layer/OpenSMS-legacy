@@ -5,6 +5,7 @@ import app.opensms.core.model.MessageAddress
 import com.google.i18n.phonenumbers.NumberParseException
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 /**
@@ -29,7 +30,7 @@ internal class PhoneNumbers
         private val destinations: Destinations,
     ) {
         /** @param country of the numbers without the code of the country. */
-        fun check(
+        suspend fun check(
             text: String,
             country: String?,
         ): Recipient {
@@ -37,7 +38,7 @@ internal class PhoneNumbers
             val problem =
                 when (destinations.typeOf(MessageAddress(number))) {
                     DestinationType.EMERGENCY -> FailureReason.EMERGENCY_NUMBER
-                    DestinationType.SPECIAL -> FailureReason.SPECIAL_NUMBER.takeIf { !settings.specialNumbers.value }
+                    DestinationType.SPECIAL -> FailureReason.SPECIAL_NUMBER.takeIf { !settings.specialNumbers.first() }
                     DestinationType.NORMAL -> null
                 }
             return Recipient(number, problem)

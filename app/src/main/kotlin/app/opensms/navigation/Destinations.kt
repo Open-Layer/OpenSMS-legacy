@@ -74,6 +74,13 @@ data class ApiMessage(
 @Serializable
 data object Sims : NavKey
 
+/** The keys that the clients of the API use. */
+@Serializable
+data object ApiKeys : NavKey
+
+@Serializable
+data object SecurityLog : NavKey
+
 /** What happened to the messages of the API. */
 @Serializable
 data object Events : NavKey

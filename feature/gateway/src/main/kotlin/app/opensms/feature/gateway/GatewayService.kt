@@ -17,12 +17,15 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** Keeps the API running while the app is not visible. */
@@ -50,25 +53,33 @@ internal class GatewayService : Service() {
     ): Int {
         // Android requires the notification even if the service stops immediately.
         val shown = show(notifications.create(gateway.status.value))
-        if (!shown || !gateway.wanted || intent?.action == STOP) {
-            if (intent?.action == STOP) gateway.turnOff()
-            stopSelf()
-            return START_NOT_STICKY
+        when {
+            !shown -> stopSelf()
+
+            // It also stops this service, which cancels everything else.
+            intent?.action == STOP -> scope.launch { withContext(NonCancellable) { gateway.turnOff() } }
+
+            else -> job = job ?: scope.launch { run() }
         }
-        if (job == null) {
-            job =
-                scope.launch {
-                    launch { gateway.status.collect { notifications.update(it) } }
-                    launch { paused().collect(notifications::showPaused) }
-                    // Also without a network, because the messages were already accepted.
-                    launch(Dispatchers.Default) { messages.serve() }
-                    launch(Dispatchers.Default) { gateway.run() }.join()
-                    // OpenSMS is not the default app anymore. The API continues if it is again.
-                    stopSelf()
-                }
-        }
-        return START_STICKY
+        return if (shown && intent?.action != STOP) START_STICKY else START_NOT_STICKY
     }
+
+    private suspend fun run() =
+        coroutineScope {
+            if (gateway.wanted()) {
+                val others =
+                    listOf(
+                        launch { gateway.status.collect { notifications.update(it) } },
+                        launch { paused().collect(notifications::showPaused) },
+                        // Also without a network, because the messages were already accepted.
+                        launch(Dispatchers.Default) { messages.serve() },
+                    )
+                withContext(Dispatchers.Default) { gateway.run() }
+                others.forEach { it.cancel() }
+            }
+            // Or OpenSMS is not the default app anymore. The API continues if it is again.
+            stopSelf()
+        }
 
     override fun onDestroy() {
         scope.cancel()

@@ -7,7 +7,7 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Blocks for a while the addresses that try tokens. See docs/adr/0012-abuse-prevention-and-rate-limiting.md. */
+/** Blocks for a while the addresses that try keys. See docs/adr/0012-abuse-prevention-and-rate-limiting.md. */
 @Singleton
 internal class FailedAttempts
     @Inject
@@ -29,12 +29,14 @@ internal class FailedAttempts
             return Duration.between(clock.instant(), attempts.last + BLOCK).takeIf { it > Duration.ZERO }
         }
 
+        /** @return whether it is blocked since now. */
         @Synchronized
-        fun add(address: InetAddress) {
+        fun add(address: InetAddress): Boolean {
             val now = clock.instant()
             val previous = addresses.remove(address)?.takeIf { it.last + BLOCK > now }?.count ?: 0
             addresses[address] = Attempts(previous + 1, now)
             if (addresses.size > MAX_ADDRESSES) addresses.remove(addresses.keys.first())
+            return previous + 1 == MAX_ATTEMPTS
         }
 
         @Synchronized

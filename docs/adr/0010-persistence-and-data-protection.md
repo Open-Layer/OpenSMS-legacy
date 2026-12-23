@@ -41,4 +41,4 @@ Android has a shared message store, and the default messaging app is responsible
 
 ## Supersedes / Superseded by
 
-[ADR 0020](0020-operations-and-bulk-sending.md) changes the data of the gateway.
+[ADR 0020](0020-operations-and-bulk-sending.md) changes the data of the gateway, and [ADR 0022](0022-api-keys-and-retention.md) lets the user choose the retention.

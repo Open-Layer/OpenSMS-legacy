@@ -49,8 +49,8 @@ internal class HistoryApi
             call.respond(buildJsonObject { page.write(this, "messages") { it.toJson() } })
         }
 
-        private fun checkAllowed() {
-            if (!settings.options.value.history) {
+        private suspend fun checkAllowed() {
+            if (!settings.read().history) {
                 throw Problem(
                     HttpStatusCode.Forbidden,
                     "history_not_allowed",

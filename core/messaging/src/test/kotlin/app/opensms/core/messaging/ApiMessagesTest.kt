@@ -383,7 +383,7 @@ class ApiMessagesTest {
             messaging.queue.enqueue(MessageAddress("+15555550101"), "hello", null)
             pass(Duration.ofDays(30).toMillis())
 
-            accept(request())
+            messaging.repositories.retention.deleteOld(now.toEpochMilli())
 
             assertNull(operations.find(finished.record.id))
         }
@@ -444,5 +444,5 @@ class ApiMessagesTest {
         reference: String? = null,
         client: String = "192.168.1.20",
         key: String? = null,
-    ) = SendRequest(to, text, slot, reference, client, key)
+    ) = SendRequest(to, text, slot, reference, ApiClient(client, "key_1"), key)
 }
