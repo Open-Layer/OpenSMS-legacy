@@ -49,17 +49,6 @@ internal interface AcceptedDao {
     @Query("SELECT * FROM accepted_message WHERE keyHash = :keyHash")
     suspend fun withKey(keyHash: String): AcceptedMessage?
 
-    /** In the order in which they were accepted. */
-    @Query("SELECT * FROM accepted_message WHERE simSlot IS :simSlot AND acceptedAt > :time ORDER BY acceptedAt")
-    suspend fun ofSim(
-        simSlot: Int?,
-        time: Long,
-    ): List<AcceptedMessage>
-
-    /** In the order in which they were accepted. */
-    @Query("SELECT * FROM accepted_message WHERE client IS NOT NULL AND acceptedAt > :time ORDER BY acceptedAt")
-    suspend fun ofApi(time: Long): List<AcceptedMessage>
-
     @Query(
         "SELECT a.*, o.status AS status FROM accepted_message a LEFT JOIN outgoing_message o ON o.id = a.id " +
             "WHERE a.client IS NOT NULL ORDER BY a.acceptedAt DESC",
@@ -88,15 +77,6 @@ class AcceptedMessages
 
         /** The messages of the API, from the newest to the oldest. */
         val activity: Flow<List<ApiActivity>> get() = dao.activity()
-
-        /** The messages of a SIM after [time], also the ones that the user wrote. */
-        suspend fun ofSim(
-            simSlot: Int?,
-            time: Long,
-        ): List<AcceptedMessage> = dao.ofSim(simSlot, time)
-
-        /** The messages of the API after [time]. */
-        suspend fun ofApi(time: Long): List<AcceptedMessage> = dao.ofApi(time)
 
         /** Deletes what is too old. See docs/adr/0010-persistence-and-data-protection.md. */
         suspend fun forgetOld(now: Long) {

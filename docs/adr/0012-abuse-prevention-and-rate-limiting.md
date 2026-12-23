@@ -1,6 +1,6 @@
 # 0012 — Abuse prevention and rate limiting
 
-- Status: Accepted
+- Status: Accepted, partly superseded by [ADR 0019](0019-no-sending-limits.md)
 - Date: 2026-12-22
 - Related issue: [#15](https://github.com/Open-Layer/OpenSMS/issues/15)
 
@@ -42,4 +42,4 @@ Safe defaults that can be changed only on the phone, never through the API. Thes
 
 ## Supersedes / Superseded by
 
-None.
+[ADR 0019](0019-no-sending-limits.md) removes the limits of messages by SIM, day and recipient. The other controls still apply.

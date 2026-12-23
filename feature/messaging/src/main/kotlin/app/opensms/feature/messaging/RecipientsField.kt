@@ -80,22 +80,16 @@ internal fun RecipientsField(
             recipients.all.forEach { recipient ->
                 RecipientChip(recipient.name, onRemove = { recipients.remove(recipient) })
             }
-            if (recipients.full) {
-                FieldLabel(stringResource(R.string.new_message_limit, Recipients.MAX))
-            } else {
-                NumberField(
-                    search = search,
-                    hint = if (recipients.all.isEmpty()) stringResource(R.string.new_message_recipient) else "",
-                    onAdd = onAdd,
-                    onRemoveLast = { recipients.all.lastOrNull()?.let(recipients::remove) },
-                    modifier = Modifier.weight(1f).widthIn(min = 120.dp).focusRequester(focus),
-                )
-            }
+            NumberField(
+                search = search,
+                hint = if (recipients.all.isEmpty()) stringResource(R.string.new_message_recipient) else "",
+                onAdd = onAdd,
+                onRemoveLast = { recipients.all.lastOrNull()?.let(recipients::remove) },
+                modifier = Modifier.weight(1f).widthIn(min = 120.dp).focusRequester(focus),
+            )
         }
-        if (!recipients.full) {
-            FilledTonalIconButton(onClick = onPick, modifier = Modifier.padding(vertical = 4.dp)) {
-                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.new_message_pick))
-            }
+        FilledTonalIconButton(onClick = onPick, modifier = Modifier.padding(vertical = 4.dp)) {
+            Icon(painterResource(R.drawable.ic_add), stringResource(R.string.new_message_pick))
         }
     }
 }

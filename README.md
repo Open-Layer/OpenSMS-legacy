@@ -22,13 +22,13 @@ curl http://192.168.1.20:8080/v1/messages \
   -d '{"to": "+15555550100", "text": "Your order is ready"}'
 ```
 
-[docs/api-guide.md](docs/api-guide.md) explains how to use it step by step, with the status of the messages, the history, the limits and the errors. [docs/openapi.yaml](docs/openapi.yaml) describes every request and answer.
+[docs/api-guide.md](docs/api-guide.md) explains how to use it step by step, with the status of the messages, the history and the errors. [docs/openapi.yaml](docs/openapi.yaml) describes every request and answer.
 
 ## Know before you use it
 
 - The API uses HTTP with a token and does not encrypt traffic. Enable it only on a trusted network or through a VPN.
 - RCS chats are not available, because Android does not offer them to other apps.
-- Messages are sent through your mobile plan, with its prices and conditions. OpenSMS is not suitable for bulk sending.
+- Messages are sent through your mobile plan, with its prices and conditions. Carriers can block a line that sends the same text to many people.
 
 ## Build
 

@@ -10,7 +10,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -59,12 +58,8 @@ sealed interface ApiResult {
     /** Short codes and premium numbers need that the user allows them. */
     data object SpecialNumber : Rejected
 
-    /** The text is longer than one of the limits. */
+    /** The text does not fit in one message. */
     data object TooManyParts : Rejected
-
-    class LimitReached(
-        val retryAfter: Duration,
-    ) : Rejected
 
     /** The message store failed. The client can repeat the request, with the same key. */
     data object Unavailable : Rejected
@@ -124,7 +119,7 @@ class ApiMessages
                 if (sim == null && request.simSlot != null) {
                     ApiResult.SimUnavailable
                 } else {
-                    rules.problemOf(request.recipient, sim?.slot, sender.countParts(request.text))
+                    rules.problemOf(request.recipient, sender.countParts(request.text))
                 }
             return problem ?: send(request, sim, origin)
         }

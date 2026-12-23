@@ -90,9 +90,7 @@ paths:
 
         A long text is sent in several parts, and the carrier charges each one.
 
-        The phone limits how much it sends: by default, 25 SMS in 30 minutes and 200 in 24 hours for each SIM, and 5
-        in 10 minutes for each recipient. The parts count separately, and the messages that the user writes on the
-        phone count for its SIM. Only the user can change the limits, on the phone.
+        There is no limit of messages. The carrier can have its own one, or block the line if it sends too many.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -377,7 +375,6 @@ components:
     TooManyRequests:
       description: |
         `too_many_failed_attempts`: 10 wrong tokens block the address of the client for 15 minutes.
-        `sending_limit_reached`, only when sending: wait until the message fits in the limits of the phone.
       headers:
         Retry-After:
           description: Seconds to wait.
@@ -588,7 +585,6 @@ components:
             - not_found
             - phone_not_ready
             - request_too_large
-            - sending_limit_reached
             - sim_not_available
             - text_too_long
             - too_many_failed_attempts

@@ -31,4 +31,4 @@
 
 ## Supersedes / Superseded by
 
-Completes [ADR 0012](0012-abuse-prevention-and-rate-limiting.md).
+Completes [ADR 0012](0012-abuse-prevention-and-rate-limiting.md). [ADR 0019](0019-no-sending-limits.md) removes the limits of messages.
