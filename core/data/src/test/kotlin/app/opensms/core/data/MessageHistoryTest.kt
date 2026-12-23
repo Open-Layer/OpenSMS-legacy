@@ -31,11 +31,11 @@ class MessageHistoryTest {
             insert(ANA, "draft", date = 9, type = Sms.MESSAGE_TYPE_DRAFT)
 
             val pages = mutableListOf<List<Long>>()
-            var after: HistoryPosition? = null
+            var after: Position? = null
             do {
-                val page = history.messages(HistoryFilter(), after, limit = 2)
+                val page = history.messages(HistoryFilter(conversationId = 1), after, limit = 2)
                 pages += page.map { it.message.id.value }
-                after = page.lastOrNull()?.message?.let { HistoryPosition(it.date, it.id.value) }
+                after = page.lastOrNull()?.message?.let { Position(it.date, it.id.value.toString()) }
             } while (page.isNotEmpty())
 
             assertEquals(ids.reversed(), pages.flatten())
@@ -45,14 +45,19 @@ class MessageHistoryTest {
     fun `each status finds only its messages`() =
         runTest {
             val all =
-                MessageStatus.entries.associateWith { status ->
+                STORED.associateWith { status ->
                     val failure = FailureReason.NO_SERVICE.takeIf { status == MessageStatus.FAILED }
                     insert(ANA, "text", date = 1, values = StoredStatus.of(status, failure).toContentValues())
                 }
             insert(ANA, "text", date = 1)
 
             all.forEach { (status, id) ->
-                val found = history.messages(HistoryFilter(status = status), after = null, limit = 10)
+                val found =
+                    history.messages(
+                        HistoryFilter(conversationId = 1, status = status),
+                        after = null,
+                        limit = 10,
+                    )
                 assertEquals(listOf(id to status), found.map { it.message.id.value to it.message.status })
             }
         }
@@ -69,27 +74,25 @@ class MessageHistoryTest {
             suspend fun texts(filter: HistoryFilter) =
                 history.messages(filter, after = null, limit = 10).map { it.message.text }
 
-            assertEquals(listOf("other", "sent", "received"), texts(HistoryFilter(since = 2, before = 4)))
-            assertEquals(listOf("sent"), texts(HistoryFilter(incoming = false)))
-            assertEquals(listOf("new", "received", "old"), texts(HistoryFilter(incoming = true, conversationId = 1)))
-            assertEquals(listOf("other"), texts(HistoryFilter(number = MessageAddress("(555) 555-0101"))))
-            assertEquals(emptyList<String>(), texts(HistoryFilter(number = MessageAddress("+15555550109"))))
+            assertEquals(listOf("sent", "received"), texts(HistoryFilter(conversationId = 1, since = 2, before = 4)))
+            assertEquals(listOf("sent"), texts(HistoryFilter(conversationId = 1, incoming = false)))
+            assertEquals(listOf("new", "received", "old"), texts(HistoryFilter(conversationId = 1, incoming = true)))
+            assertEquals(listOf("other"), texts(HistoryFilter(conversationId = 2)))
+            assertEquals(4, history.count(HistoryFilter(conversationId = 1)))
         }
 
     @Test
     fun `it says which messages were sent by OpenSMS`() =
         runTest {
             val other = insert(ANA, "another app", date = 1, type = Sms.MESSAGE_TYPE_SENT)
-            val accepted = AcceptedMessage("a", simSlot = null, parts = 1, acceptedAt = 2)
-            repositories.outgoing.add(accepted, MessageAddress(ANA), "ours", sim = null)
+            val message = MessageRecord("a", segments = 1, createdAt = 2)
+            repositories.outgoing.add(message, MessageAddress(ANA), "ours", subscriptionId = null)
 
-            val (ours, theirs) = history.messages(HistoryFilter(), after = null, limit = 10)
+            val (ours, theirs) = history.messages(HistoryFilter(conversationId = 1), after = null, limit = 10)
 
             assertEquals("a", ours.record?.id)
             assertNull(theirs.record)
             assertEquals(other, theirs.message.id.value)
-            assertEquals(theirs, history.find(other))
-            assertNull(history.find(99))
         }
 
     @Test
@@ -101,10 +104,11 @@ class MessageHistoryTest {
             provider.addGroup(ANA, LUIS, date = 3)
 
             val first = history.conversations(after = null, limit = 2)
-            val rest = history.conversations(first.last().let { HistoryPosition(it.date, it.id) }, limit = 2)
+            val rest = history.conversations(first.last().let { Position(it.date, it.id.toString()) }, limit = 2)
 
             assertEquals(listOf(3L, 2L), first.map { it.id })
             assertEquals(listOf(1L), rest.map { it.id })
+            assertEquals(3, history.countConversations())
             assertTrue(history.hasConversation(1))
             assertFalse(history.hasConversation(GROUP))
             assertFalse(history.hasConversation(99))
@@ -124,6 +128,9 @@ class MessageHistoryTest {
     }
 
     private companion object {
+        /** The others are only in the queue. */
+        val STORED =
+            MessageStatus.entries - setOf(MessageStatus.SCHEDULED, MessageStatus.PROCESSING, MessageStatus.REJECTED)
         const val ANA = "+15555550100"
         const val LUIS = "+15555550101"
         const val GROUP = FakeMessageStore.GROUP_ID

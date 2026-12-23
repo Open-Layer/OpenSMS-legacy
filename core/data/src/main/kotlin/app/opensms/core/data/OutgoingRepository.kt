@@ -5,81 +5,171 @@ import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageAddress
 import app.opensms.core.model.MessageStatus
 import app.opensms.core.model.OutgoingMessage
-import app.opensms.core.model.SimCard
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 
 /**
- * Outgoing messages. The text is in the message store, and their progress is in the local database.
+ * The queue of outgoing messages, in the local database. The message store of Android has a copy of each one, for the
+ * conversations.
  *
  * The local database is always written first. If the store cannot be written, [storePending] does it later.
  */
+@Suppress("TooManyFunctions") // They are the steps of the same queue.
 class OutgoingRepository
     @Inject
     internal constructor(
-        private val dao: OutgoingDao,
+        private val dao: MessageDao,
+        private val operations: OperationDao,
         private val store: SmsStore,
     ) {
-        /** @return whether the message is in the queue. */
+        /**
+         * Adds a message that the user wrote. Its conversation shows it immediately.
+         *
+         * @return whether the message is in the queue.
+         */
         suspend fun add(
-            accepted: AcceptedMessage,
+            message: MessageRecord,
             recipient: MessageAddress,
             text: String,
-            sim: SimCard?,
+            subscriptionId: Int?,
         ): Boolean {
-            val now = accepted.acceptedAt
-            val smsId = guarded { store.addOutgoing(recipient, text, sim?.subscriptionId, now) } ?: return false
-            dao.insert(
-                OutgoingRecord(
-                    id = accepted.id,
-                    smsId = smsId,
-                    simSlot = accepted.simSlot,
-                    status = MessageStatus.QUEUED,
-                    failure = null,
-                    attempt = 0,
-                    acceptedAt = now,
-                    nextAttemptAt = now,
-                    updatedAt = now,
-                    stored = true,
-                ),
-                accepted,
-            )
-            return true
+            val smsId = guarded { store.addOutgoing(recipient, text, subscriptionId, message.createdAt) }
+            if (smsId != null) dao.add(listOf(message.copy(smsId = smsId)))
+            return smsId != null
         }
+
+        /** Adds a request of the API. All its messages are in the queue, or none. */
+        suspend fun add(
+            operation: OperationRecord,
+            messages: List<MessageRecord>,
+        ) = operations.add(operation, messages)
 
         /** @return the recipient and the text of a message of the store, or `null` if it cannot be read. */
         suspend fun read(smsId: Long): Pair<MessageAddress, String>? = guarded { store.readOutgoing(smsId) }
 
-        suspend fun find(id: String): OutgoingRecord? = dao.find(id)
+        suspend fun find(id: String): MessageRecord? = dao.find(id)
 
-        suspend fun withStatus(status: MessageStatus): List<OutgoingRecord> = dao.withStatus(status)
+        suspend fun withStatus(vararg statuses: MessageStatus): List<MessageRecord> = dao.withStatus(statuses.asList())
 
-        /** @return the message to send, or `null` if it cannot be read. If the user deleted it, its record goes too. */
-        suspend fun message(record: OutgoingRecord): OutgoingMessage? {
-            val exists = guarded { store.exists(record.smsId) }
-            if (exists == false) dao.delete(listOf(record.smsId))
-            val stored = if (exists == true) guarded { store.readOutgoing(record.smsId) } else null
-            return stored?.let { (recipient, text) -> OutgoingMessage(record.id, recipient, text, record.simSlot) }
+        /** The messages of an operation that were not sent yet. */
+        suspend fun waiting(operationId: String): List<MessageRecord> = dao.waiting(operationId)
+
+        /**
+         * @param api whether to include the messages of the API.
+         * @param bulk whether to include the ones of a request with many messages. They go after the others.
+         */
+        suspend fun nextDue(
+            time: Long,
+            api: Boolean,
+            bulk: Boolean,
+        ): MessageRecord? = dao.nextDue(time, api, bulk)
+
+        /** @return when the next queued message has to be sent, if any. */
+        suspend fun nextAttempt(api: Boolean): Long? = dao.nextAttempt(api)
+
+        /** @return since when a message has no result, if any. */
+        suspend fun oldestInProgress(): Long? = dao.oldestInProgress()
+
+        /**
+         * Prepares a message to be sent. The first time, a message of the API is also added to its conversation.
+         *
+         * @param subscriptionId the SIM that is going to send it, if known.
+         * @return `null` if it is not possible now, or if the user deleted the message.
+         */
+        suspend fun prepare(
+            record: MessageRecord,
+            subscriptionId: Int?,
+            time: Long,
+        ): Prepared? {
+            val smsId = record.smsId
+            return when {
+                smsId == null -> addToStore(record, subscriptionId, time)
+                guarded { store.exists(smsId) } == false -> null.also { forget(listOf(smsId), time) }
+                else -> read(smsId)?.let { (recipient, text) -> record.prepared(recipient, text) }
+            }
         }
 
-        suspend fun update(record: OutgoingRecord) {
-            dao.update(record.copy(stored = false))
-            if (tryStore(record) == true) dao.update(record.copy(stored = true))
+        private suspend fun addToStore(
+            record: MessageRecord,
+            subscriptionId: Int?,
+            time: Long,
+        ): Prepared? {
+            val recipient = record.number?.let(::MessageAddress)
+            val text = record.operationId?.let { operations.find(it) }?.text
+            if (recipient == null || text == null) return null
+            val smsId = guarded { store.addOutgoing(recipient, text, subscriptionId, time) }
+            return smsId?.let { record.copy(smsId = it).prepared(recipient, text) }
+        }
+
+        private fun MessageRecord.prepared(
+            recipient: MessageAddress,
+            text: String,
+        ) = Prepared(this, OutgoingMessage(id, recipient, text, simSlot))
+
+        /** Writes the status before sending the message, so that it is not sent twice if the app stops. */
+        suspend fun start(
+            record: MessageRecord,
+            attemptId: String,
+        ) {
+            val attempt =
+                AttemptRecord(
+                    id = attemptId,
+                    messageId = record.id,
+                    number = record.attempt,
+                    simSlot = record.simSlot,
+                    status = record.status,
+                    startedAt = record.updatedAt,
+                )
+            dao.startAttempt(record.copy(stored = false), attempt)
+            copyToStore(record)
+        }
+
+        /** Writes what happened with the last attempt. */
+        suspend fun update(record: MessageRecord) {
+            dao.updateAttempt(record.copy(stored = false))
+            copyToStore(record)
+        }
+
+        /** Writes a change that has nothing to do with the last attempt. */
+        suspend fun changeStatus(record: MessageRecord) {
+            dao.changeStatus(record.copy(stored = false))
+            copyToStore(record)
+        }
+
+        /** Tries later, without counting an attempt. */
+        suspend fun postpone(
+            record: MessageRecord,
+            time: Long,
+        ) = dao.update(record.copy(nextAttemptAt = time))
+
+        suspend fun cancel(
+            messages: List<MessageRecord>,
+            time: Long,
+        ) {
+            dao.cancel(messages, time)
+            storePending(time)
         }
 
         /** Writes the statuses that could not be written before. Call it only while OpenSMS is the default app. */
-        suspend fun storePending() {
+        suspend fun storePending(time: Long) =
             dao.notStored().forEach { record ->
-                when (tryStore(record)) {
-                    true -> dao.update(record.copy(stored = true))
-
-                    // The user deleted the message.
-                    false -> dao.delete(listOf(record.smsId))
-
-                    null -> Unit
-                }
+                // Then, the user deleted the message. An app that is not the default one gets the same answer.
+                if (copyToStore(record) == false) forget(listOfNotNull(record.smsId), time)
             }
+
+        /** @return `false` if the message is not in the store, or `null` if the store failed. */
+        private suspend fun copyToStore(record: MessageRecord): Boolean? {
+            val smsId = record.smsId
+            val written =
+                smsId == null || guarded { store.updateStatus(smsId, record.status, record.failure) } ?: return null
+            if (written) dao.setStored(record.id, record.status)
+            return written
         }
+
+        internal suspend fun forget(
+            smsIds: List<Long>,
+            time: Long,
+        ) = smsIds.chunked(MAX_SQL_VARIABLES).forEach { dao.forget(it, time) }
 
         /**
          * Closes the messages of the store that nobody is going to send, for example those of another app.
@@ -99,13 +189,17 @@ class OutgoingRepository
             } != null
         }
 
-        suspend fun save(part: OutgoingPart) = dao.save(part)
+        /** The first versions only had the number and the text in the message store. */
+        suspend fun completeOld() =
+            dao.withoutNumber().forEach { record ->
+                val (recipient, text) = record.smsId?.let { read(it) } ?: return@forEach
+                dao.update(record.copy(number = recipient.value))
+                operations.setText(checkNotNull(record.operationId), text)
+            }
 
-        suspend fun parts(record: OutgoingRecord): List<OutgoingPart> = dao.parts(record.id, record.attempt)
+        suspend fun save(part: PartRecord) = dao.save(part)
 
-        /** @return `false` if the message is not in the store, or `null` if the store failed. */
-        private suspend fun tryStore(record: OutgoingRecord): Boolean? =
-            guarded { store.updateStatus(record.smsId, record.status, record.failure) }
+        suspend fun parts(record: MessageRecord): List<PartRecord> = dao.parts(record.id, record.attempt)
 
         /** @return `null` if the store failed. */
         @Suppress("TooGenericExceptionCaught") // The store runs in another process and can fail in many ways.
@@ -119,4 +213,15 @@ class OutgoingRepository
                 Log.w("OpenSMS", "The message store failed: ${e.javaClass.simpleName}")
                 null
             }
+
+        private companion object {
+            /** SQLite accepts 999 in Android 10. */
+            const val MAX_SQL_VARIABLES = 500
+        }
     }
+
+/** A message that is in its conversation, with what Android needs to send it. */
+class Prepared(
+    val record: MessageRecord,
+    val message: OutgoingMessage,
+)

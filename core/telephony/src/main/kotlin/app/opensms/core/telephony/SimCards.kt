@@ -10,6 +10,7 @@ import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import app.opensms.core.model.SimCard
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Locale
 import javax.inject.Inject
 
 /** The SIMs of the phone. Without the permission to read them, messages use the default one of Android. */
@@ -41,6 +42,19 @@ class SimCards
             val sims = active()
             return sims.find { it.subscriptionId == SubscriptionManager.getDefaultSmsSubscriptionId() }
                 ?: sims.firstOrNull()
+        }
+
+        /**
+         * To complete the numbers that do not have the code of the country.
+         *
+         * @param slot `null` for the default SIM.
+         * @return the ISO code of the country of the SIM, such as `HN`, or `null` if it is unknown.
+         */
+        fun country(slot: Int?): String? {
+            val phone = context.getSystemService(TelephonyManager::class.java) ?: return null
+            val sim = subscriptionId(slot)?.let(phone::createForSubscriptionId) ?: phone
+            val country = sim.simCountryIso.orEmpty().ifEmpty { sim.networkCountryIso.orEmpty() }
+            return country.uppercase(Locale.ROOT).ifEmpty { null }
         }
 
         /** @return `null` if there is no SIM ready in that slot. */

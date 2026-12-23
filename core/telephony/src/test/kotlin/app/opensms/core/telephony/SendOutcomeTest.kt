@@ -6,6 +6,7 @@ import android.telephony.SmsMessage
 import app.opensms.core.telephony.SendReport.Outcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,11 +35,12 @@ class SendOutcomeTest {
 
     @Test
     fun `a report of a pending or failed delivery does not mean delivered`() {
-        assertTrue(isDelivered(SmsMessage.FORMAT_3GPP, 0x00))
-        assertFalse(isDelivered(SmsMessage.FORMAT_3GPP, 0x20))
-        assertFalse(isDelivered(SmsMessage.FORMAT_3GPP, 0x40))
-        assertTrue(isDelivered(SmsMessage.FORMAT_3GPP2, 0x00020000))
-        assertFalse(isDelivered(SmsMessage.FORMAT_3GPP2, 0x02000000))
+        assertEquals(Outcome.Delivered, deliveryOutcome(SmsMessage.FORMAT_3GPP, 0x00))
+        assertNull(deliveryOutcome(SmsMessage.FORMAT_3GPP, 0x20))
+        assertEquals(Outcome.Undelivered, deliveryOutcome(SmsMessage.FORMAT_3GPP, 0x40))
+        assertEquals(Outcome.Delivered, deliveryOutcome(SmsMessage.FORMAT_3GPP2, 0x00020000))
+        assertNull(deliveryOutcome(SmsMessage.FORMAT_3GPP2, 0x02000000))
+        assertEquals(Outcome.Undelivered, deliveryOutcome(SmsMessage.FORMAT_3GPP2, 0x03000000))
     }
 
     private fun isTemporary(resultCode: Int) = (sendOutcome(resultCode) as Outcome.Failed).reason.temporary

@@ -31,4 +31,4 @@
 
 ## Supersedes / Superseded by
 
-Completes [ADR 0012](0012-abuse-prevention-and-rate-limiting.md). [ADR 0019](0019-no-sending-limits.md) removes the limits of messages.
+Completes [ADR 0012](0012-abuse-prevention-and-rate-limiting.md). [ADR 0019](0019-no-sending-limits.md) removes the limits of messages. [ADR 0020](0020-operations-and-bulk-sending.md) changes the numbers of a country that does not exist.

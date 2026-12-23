@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.opensms.core.messaging.SendingOptions
 import kotlinx.coroutines.launch
 import java.time.Instant
 
@@ -44,26 +46,27 @@ fun ResumeGateway() {
 /** The state and the settings of the API. */
 @Composable
 fun GatewayScreen(
-    onActivity: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = hiltViewModel<GatewayViewModel>()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val options by viewModel.options.collectAsStateWithLifecycle()
-    val specialNumbers by viewModel.specialNumbers.collectAsStateWithLifecycle()
+    val sendingModel = hiltViewModel<SendingViewModel>()
+    val sending by sendingModel.options.collectAsStateWithLifecycle()
+    val specialNumbers by sendingModel.specialNumbers.collectAsStateWithLifecycle()
     val tokenCreatedAt by viewModel.tokenCreatedAt.collectAsStateWithLifecycle()
     val newToken by viewModel.newToken.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<GatewayDialog?>(null) }
     GatewayLayout(
         status = status,
         options = options,
+        sending = sending,
         specialNumbers = specialNumbers,
         tokenCreatedAt = tokenCreatedAt,
         onTurn = { on -> if (on) dialog = GatewayDialog.TURN_ON else viewModel.turnOff() },
         onOpen = { dialog = it },
-        onActivity = onActivity,
-        onSpecialNumbers = viewModel::allowSpecialNumbers,
+        onSpecialNumbers = sendingModel::allowSpecialNumbers,
         // Turning it off does not need an explanation.
         onHistory = { on -> if (on) dialog = GatewayDialog.HISTORY else viewModel.setHistory(false) },
         onVpn = viewModel::setVpn,
@@ -71,11 +74,11 @@ fun GatewayScreen(
         onBack = onBack,
         modifier = modifier,
     )
-    dialog?.let { Dialog(it, viewModel, port = options.port, onDismiss = { dialog = null }) }
+    dialog?.let { Dialog(it, viewModel, options.port, onDismiss = { dialog = null }) }
     newToken?.let { NewTokenDialog(it, onDone = viewModel::forgetNewToken) }
 }
 
-internal enum class GatewayDialog { TURN_ON, REPLACE_TOKEN, HISTORY, PORT }
+internal enum class GatewayDialog { TURN_ON, REPLACE_TOKEN, HISTORY, PORT, INTERVAL, ATTEMPTS }
 
 @Composable
 private fun Dialog(
@@ -124,7 +127,28 @@ private fun Dialog(
                 onDismiss = onDismiss,
             )
         }
+
+        GatewayDialog.INTERVAL, GatewayDialog.ATTEMPTS -> {
+            SendingDialog(dialog, onDismiss)
+        }
     }
+}
+
+@Composable
+private fun SendingDialog(
+    dialog: GatewayDialog,
+    onDismiss: () -> Unit,
+) {
+    val viewModel = hiltViewModel<SendingViewModel>()
+    val options by viewModel.options.collectAsStateWithLifecycle()
+    val interval = dialog == GatewayDialog.INTERVAL
+    NumberDialog(
+        title = stringResource(if (interval) R.string.gateway_interval else R.string.gateway_max_attempts),
+        value = if (interval) options.interval else options.attempts,
+        range = if (interval) SendingOptions.INTERVALS else SendingOptions.ATTEMPTS,
+        onChange = if (interval) viewModel::setInterval else viewModel::setAttempts,
+        onDismiss = onDismiss,
+    )
 }
 
 /** The entry for the settings of the app. It says whether the API is on. */
@@ -144,11 +168,11 @@ fun GatewaySetting(onClick: () -> Unit) {
 private fun GatewayLayout(
     status: GatewayStatus,
     options: GatewayOptions,
+    sending: SendingOptions,
     specialNumbers: Boolean,
     tokenCreatedAt: Instant?,
     onTurn: (Boolean) -> Unit,
     onOpen: (GatewayDialog) -> Unit,
-    onActivity: () -> Unit,
     onSpecialNumbers: (Boolean) -> Unit,
     onHistory: (Boolean) -> Unit,
     onVpn: (Boolean) -> Unit,
@@ -156,7 +180,7 @@ private fun GatewayLayout(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Page(stringResource(R.string.gateway_title), onBack, modifier) { padding ->
+    Page(stringResource(R.string.gateway_settings), onBack, modifier) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
             SwitchOption(
                 title = stringResource(R.string.gateway_enable),
@@ -168,9 +192,15 @@ private fun GatewayLayout(
             tokenCreatedAt?.let { Token(it, onClick = { onOpen(GatewayDialog.REPLACE_TOKEN) }) }
             Section(stringResource(R.string.gateway_sending))
             Option(
-                title = stringResource(R.string.gateway_activity),
-                detail = stringResource(R.string.gateway_activity_detail),
-                onClick = onActivity,
+                title = stringResource(R.string.gateway_interval),
+                detail = pluralStringResource(R.plurals.gateway_interval_detail, sending.interval, sending.interval),
+                onClick = { onOpen(GatewayDialog.INTERVAL) },
+            )
+            Option(
+                title = stringResource(R.string.gateway_max_attempts),
+                detail =
+                    pluralStringResource(R.plurals.gateway_max_attempts_detail, sending.attempts, sending.attempts),
+                onClick = { onOpen(GatewayDialog.ATTEMPTS) },
             )
             SwitchOption(
                 title = stringResource(R.string.gateway_special),
@@ -289,11 +319,11 @@ private fun GatewayScreenPreview() {
         GatewayLayout(
             status = GatewayStatus.Running(listOf("http://192.168.1.20:8080")),
             options = GatewayOptions(enabled = true),
+            sending = SendingOptions(),
             specialNumbers = false,
             tokenCreatedAt = Instant.EPOCH,
             onTurn = {},
             onOpen = {},
-            onActivity = {},
             onSpecialNumbers = {},
             onHistory = {},
             onVpn = {},

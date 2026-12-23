@@ -79,7 +79,7 @@ internal fun MessageBubble(
         val side = if (message.incoming) Alignment.Start else Alignment.End
         Column(Modifier.align(side).fillMaxWidth(WIDTH), horizontalAlignment = side) {
             Bubble(message, found, onDelete)
-            val failed = message.status == MessageStatus.FAILED || message.status == MessageStatus.UNKNOWN
+            val failed = message.status?.retryable == true || message.status == MessageStatus.UNKNOWN
             Row(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -225,11 +225,14 @@ private fun Message.statusText(): String? {
     @StringRes val text =
         when (status) {
             null -> return null
+            MessageStatus.SCHEDULED -> R.string.status_queued
             MessageStatus.QUEUED -> if (failure == null) R.string.status_queued else R.string.status_retry
-            MessageStatus.SENDING -> R.string.status_sending
+            MessageStatus.PROCESSING, MessageStatus.SUBMITTED -> R.string.status_sending
             MessageStatus.SENT -> R.string.status_sent
             MessageStatus.DELIVERED -> R.string.status_delivered
-            MessageStatus.FAILED -> failure.text()
+            MessageStatus.UNDELIVERED -> R.string.status_undelivered
+            MessageStatus.FAILED, MessageStatus.REJECTED -> failure.text()
+            MessageStatus.CANCELED -> R.string.status_canceled
             MessageStatus.UNKNOWN -> R.string.status_unknown
         }
     return stringResource(text)
@@ -248,6 +251,9 @@ private fun FailureReason?.text(): Int =
         FailureReason.NOT_ALLOWED -> R.string.failure_not_allowed
         FailureReason.PARTIALLY_SENT -> R.string.failure_partial
         FailureReason.ROLE_LOST -> R.string.failure_role
+        FailureReason.NOT_DELIVERED -> R.string.status_undelivered
+        FailureReason.INVALID_NUMBER -> R.string.failure_invalid
+        FailureReason.EMERGENCY_NUMBER, FailureReason.SPECIAL_NUMBER -> R.string.failure_destination
     }
 
 /** Part of the width that a message can use, so that the side it is on is clear. */

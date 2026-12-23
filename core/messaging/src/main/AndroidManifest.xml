@@ -4,6 +4,9 @@
     <!-- To continue with the queued messages after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- To wait some seconds between two messages of a long list. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application>
         <receiver
             android:name=".QueueReceiver"

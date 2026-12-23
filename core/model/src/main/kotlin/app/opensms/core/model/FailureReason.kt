@@ -38,4 +38,16 @@ enum class FailureReason(
 
     /** OpenSMS stopped being the default messaging app before sending it. */
     ROLE_LOST(code = 9),
+
+    /** The network said that it cannot deliver it. */
+    NOT_DELIVERED(code = 10),
+
+    /** It is not a phone number, or it is not clear of which country. */
+    INVALID_NUMBER(code = 11),
+
+    /** The API never sends to emergency numbers. */
+    EMERGENCY_NUMBER(code = 12),
+
+    /** A short code or a premium number, which the user did not allow. */
+    SPECIAL_NUMBER(code = 13),
 }

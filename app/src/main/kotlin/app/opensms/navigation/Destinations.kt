@@ -2,6 +2,7 @@ package app.opensms.navigation
 
 import android.content.Intent
 import androidx.navigation3.runtime.NavKey
+import app.opensms.core.model.MessageStatus
 import app.opensms.feature.gateway.opensGateway
 import app.opensms.feature.messaging.toConversationId
 import app.opensms.feature.messaging.toMessageRequest
@@ -42,13 +43,36 @@ data object Search : NavKey
 @Serializable
 data object Settings : NavKey
 
-/** The settings of the API. */
+/** The state of the API. */
 @Serializable
 data object Gateway : NavKey
 
-/** Who sent messages through the API. */
 @Serializable
-data object GatewayActivity : NavKey
+data object GatewaySettings : NavKey
+
+/** The requests that the API accepted. */
+@Serializable
+data object Operations : NavKey
+
+@Serializable
+data class Operation(
+    val id: String,
+) : NavKey
+
+/** @property status the only one to show at first, or `null` for all of them. */
+@Serializable
+data class ApiMessages(
+    val status: MessageStatus? = null,
+) : NavKey
+
+@Serializable
+data class ApiMessage(
+    val id: String,
+) : NavKey
+
+/** What happened to the messages of the API. */
+@Serializable
+data object Events : NavKey
 
 /** @return the screen that a notification or another app wants to open, if any. */
 internal fun Intent.toDestination(): NavKey? {

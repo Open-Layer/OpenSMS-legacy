@@ -6,16 +6,19 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.path
 import java.net.InetAddress
 import java.time.Duration
+import java.time.Instant
 import javax.inject.Inject
 
 /**
  * Where the API is.
  *
  * @property hosts what the clients can write in the `Host` header: the addresses of the phone, with the port.
+ * @property startedAt when it started there.
  * @property allowed whether a client can use the API from an address.
  */
 internal class GatewayPlace(
     val hosts: Set<String>,
+    val startedAt: Instant,
     val allowed: (InetAddress) -> Boolean,
 )
 

@@ -92,7 +92,7 @@ class SmsStore
                         buildMap {
                             while (cursor.moveToNext()) {
                                 val queued = cursor.getInt(1) == Sms.MESSAGE_TYPE_QUEUED
-                                put(cursor.getLong(0), if (queued) MessageStatus.QUEUED else MessageStatus.SENDING)
+                                put(cursor.getLong(0), if (queued) MessageStatus.QUEUED else MessageStatus.SUBMITTED)
                             }
                         }
                     }.orEmpty()

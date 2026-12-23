@@ -1,18 +1,17 @@
 package app.opensms.core.messaging
 
-import app.opensms.core.data.AcceptedMessage
-import app.opensms.core.data.AcceptedMessages
-import app.opensms.core.data.ApiActivity
-import app.opensms.core.model.MessageAddress
+import app.opensms.core.data.ApiMessage
+import app.opensms.core.data.MessageFilter
+import app.opensms.core.data.MessageRecord
+import app.opensms.core.data.Operation
+import app.opensms.core.data.OperationRecord
+import app.opensms.core.data.Operations
+import app.opensms.core.model.FailureReason
+import app.opensms.core.model.MessageStatus
 import app.opensms.core.model.SimCard
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.security.MessageDigest
 import java.time.Clock
-import java.time.Instant
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,143 +20,185 @@ import javax.inject.Singleton
  *
  * It is not a data class on purpose: a generated `toString` would expose the text in logs.
  *
- * @property simSlot `null` to use the default SIM.
+ * @property recipients the numbers, as the client wrote them.
+ * @property simSlot `null` so that OpenSMS chooses the SIM.
+ * @property reference what the client uses to recognize it.
  * @property client its address.
- * @property key two requests with the same one are the same message.
+ * @property key two requests with the same one are the same request.
  */
-class ApiRequest(
-    val recipient: MessageAddress,
+class SendRequest(
+    val recipients: List<String>,
     val text: String,
-    val simSlot: Int?,
+    val simSlot: Int? = null,
+    val reference: String? = null,
     val client: String,
-    val key: String?,
+    val key: String? = null,
 )
 
-sealed interface ApiResult {
+sealed interface SendResult {
+    /** @property repeated whether the client had already asked for it, so it was not sent again. */
     class Accepted(
-        val message: ApiMessage,
-    ) : ApiResult
+        val operation: Operation,
+        val repeated: Boolean = false,
+    ) : SendResult
 
-    /** The client had already asked for it, so it was not sent again. */
-    class Repeated(
-        val message: ApiMessage,
-    ) : ApiResult
+    enum class Rejected : SendResult {
+        /** The same key was used with another content. */
+        KEY_REUSED,
 
-    sealed interface Rejected : ApiResult
+        SIM_UNAVAILABLE,
 
-    /** The same key was used with another content. */
-    data object KeyReused : Rejected
+        /** The text does not fit in one message. */
+        TOO_MANY_PARTS,
 
-    /** The client had already asked for it, and then the user deleted it from the phone. */
-    data object Deleted : Rejected
+        /** There is only one number, and it is not valid. */
+        INVALID_NUMBER,
 
-    data object SimUnavailable : Rejected
+        EMERGENCY_NUMBER,
 
-    data object EmergencyNumber : Rejected
+        /** Short codes and premium numbers need that the user allows them. */
+        SPECIAL_NUMBER,
 
-    /** Short codes and premium numbers need that the user allows them. */
-    data object SpecialNumber : Rejected
+        /** There are several numbers, and the API cannot send to any of them. */
+        NO_VALID_NUMBER,
 
-    /** The text does not fit in one message. */
-    data object TooManyParts : Rejected
-
-    /** The message store failed. The client can repeat the request, with the same key. */
-    data object Unavailable : Rejected
+        /** OpenSMS is not the default app. The client can repeat the request, with the same key. */
+        UNAVAILABLE,
+    }
 }
 
-/** Who asked for a message through the API. */
-class ApiOrigin internal constructor(
-    internal val client: String,
-    internal val keyHash: String?,
-    internal val contentHash: String?,
-)
+/** What happened when a client asked to change a message or an operation. */
+enum class ChangeResult { DONE, NOT_FOUND, NOT_POSSIBLE }
 
 /**
- * Sends the messages of the API. It only shows the ones that were sent through it. [ApiHistory] has the others.
+ * Receives the messages of the API. The user reads and changes them on the phone too.
  *
- * See docs/adr/0007-rest-api-contract-v1.md and docs/adr/0008-outbound-queue-and-delivery-status.md.
+ * See docs/adr/0020-operations-and-bulk-sending.md.
  */
 @Singleton
 class ApiMessages
     @Inject
     internal constructor(
         private val queue: SendQueue,
-        private val history: ApiHistory,
-        private val accepted: AcceptedMessages,
+        private val operations: Operations,
         private val sender: MessageSender,
-        private val rules: SendRules,
+        private val numbers: PhoneNumbers,
         private val clock: Clock,
     ) {
         /** Two simultaneous requests with the same key must not send two messages. */
         private val mutex = Mutex()
 
-        /** What the clients sent, from the newest to the oldest. */
-        val activity: Flow<List<ApiActivity>> get() = accepted.activity
-
         fun sims(): List<SimCard> = sender.sims()
 
         fun defaultSim(): SimCard? = sender.defaultSim()
 
-        suspend fun send(request: ApiRequest): ApiResult =
+        /** Sends the messages until it is cancelled. The ones that were not sent wait for the next time. */
+        suspend fun serve() = queue.serve()
+
+        suspend fun send(request: SendRequest): SendResult =
             mutex.withLock {
-                accepted.forgetOld(clock.millis())
-                val origin = ApiOrigin(request.client, request.key?.let(::hash), request.contentHash())
-                val previous = origin.keyHash?.let { accepted.withKey(it) }
-                if (previous == null) accept(request, origin) else repeat(previous, origin)
-            }
-
-        /** @return `null` if it does not exist or was not sent through the API. */
-        suspend fun find(id: String): ApiMessage? =
-            accepted.find(id)?.takeIf { it.client != null }?.let { history.read(it) }
-
-        private suspend fun accept(
-            request: ApiRequest,
-            origin: ApiOrigin,
-        ): ApiResult {
-            val sim = if (request.simSlot == null) defaultSim() else sims().find { it.slot == request.simSlot }
-            val problem =
-                if (sim == null && request.simSlot != null) {
-                    ApiResult.SimUnavailable
-                } else {
-                    rules.problemOf(request.recipient, sender.countParts(request.text))
+                operations.forgetOld(clock.millis())
+                val previous = request.keyHash()?.let { operations.withKey(it) }
+                when {
+                    previous == null -> accept(request)
+                    previous.record.contentHash != request.contentHash() -> SendResult.Rejected.KEY_REUSED
+                    else -> SendResult.Accepted(previous, repeated = true)
                 }
-            return problem ?: send(request, sim, origin)
-        }
-
-        private suspend fun send(
-            request: ApiRequest,
-            sim: SimCard?,
-            origin: ApiOrigin,
-        ): ApiResult {
-            val id = queue.enqueue(request.recipient, request.text, sim, origin)
-            return id?.let { find(it) }?.let(ApiResult::Accepted) ?: ApiResult.Unavailable
-        }
-
-        private suspend fun repeat(
-            previous: AcceptedMessage,
-            origin: ApiOrigin,
-        ): ApiResult =
-            when {
-                previous.contentHash != origin.contentHash -> ApiResult.KeyReused
-                else -> history.read(previous)?.let(ApiResult::Repeated) ?: missing(previous)
             }
 
-        private suspend fun missing(message: AcceptedMessage): ApiResult =
-            if (history.isDeleted(message)) ApiResult.Deleted else ApiResult.Unavailable
+        /** @return the conditions, with the number in the format of the stored ones. */
+        fun withNumber(
+            filter: MessageFilter,
+            number: String,
+        ): MessageFilter = filter.copy(number = numbers.normalize(number, sender.country(filter.slot)) ?: number)
 
-        /** The key of the client protects it, because the text and the number could be guessed from a simple hash. */
-        private fun ApiRequest.contentHash(): String? {
-            if (key == null) return null
-            val mac = Mac.getInstance(HMAC).apply { init(SecretKeySpec(key.encodeToByteArray(), HMAC)) }
-            return mac.doFinal("$simSlot\n${recipient.value}\n$text".encodeToByteArray()).toHex()
+        suspend fun cancel(id: String): ChangeResult =
+            change(operations.message(id)) { queue.cancel(id) || it.record.status == MessageStatus.CANCELED }
+
+        suspend fun retry(id: String): ChangeResult = change(operations.message(id)) { queue.retry(id) }
+
+        suspend fun cancelOperation(id: String): ChangeResult =
+            change(operations.find(id)) {
+                queue.cancelOperation(id) || it.stats[MessageStatus.CANCELED] > 0
+            }
+
+        private suspend fun <T : Any> change(
+            found: T?,
+            action: suspend (T) -> Boolean,
+        ): ChangeResult =
+            when {
+                found == null -> ChangeResult.NOT_FOUND
+                action(found) -> ChangeResult.DONE
+                else -> ChangeResult.NOT_POSSIBLE
+            }
+
+        private suspend fun accept(request: SendRequest): SendResult {
+            val segments = sender.countParts(request.text)
+            val country = sender.country(request.simSlot)
+            val recipients = request.recipients.map { numbers.check(it, country) }.distinctBy { it.number }
+            return when {
+                request.simSlot != null && sims().none { it.slot == request.simSlot } -> {
+                    SendResult.Rejected.SIM_UNAVAILABLE
+                }
+
+                segments > MAX_PARTS -> {
+                    SendResult.Rejected.TOO_MANY_PARTS
+                }
+
+                recipients.all { it.problem != null } -> {
+                    recipients.singleOrNull()?.rejection() ?: SendResult.Rejected.NO_VALID_NUMBER
+                }
+
+                else -> {
+                    store(request, recipients, segments)
+                }
+            }
         }
 
-        private fun hash(key: String): String =
-            MessageDigest.getInstance("SHA-256").digest(key.encodeToByteArray()).toHex()
+        private suspend fun store(
+            request: SendRequest,
+            recipients: List<Recipient>,
+            segments: Int,
+        ): SendResult {
+            val operation =
+                OperationRecord(
+                    id = Identifier.OPERATION.create(),
+                    text = request.text,
+                    reference = request.reference,
+                    simSlot = request.simSlot,
+                    client = request.client,
+                    keyHash = request.keyHash(),
+                    contentHash = request.contentHash(),
+                    createdAt = clock.millis(),
+                )
+            val bulk = recipients.count { it.problem == null } > 1
+            val messages =
+                recipients.map {
+                    MessageRecord(
+                        id = Identifier.MESSAGE.create(),
+                        operationId = operation.id,
+                        number = it.number,
+                        requestedSlot = request.simSlot,
+                        status = if (it.problem == null) MessageStatus.QUEUED else MessageStatus.REJECTED,
+                        failure = it.problem,
+                        segments = segments,
+                        bulk = bulk,
+                        createdAt = operation.createdAt,
+                    )
+                }
+            val stored = if (queue.enqueue(operation, messages)) operations.find(operation.id) else null
+            return stored?.let(SendResult::Accepted) ?: SendResult.Rejected.UNAVAILABLE
+        }
 
-        private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+        private fun Recipient.rejection(): SendResult.Rejected =
+            when (problem) {
+                FailureReason.EMERGENCY_NUMBER -> SendResult.Rejected.EMERGENCY_NUMBER
+                FailureReason.SPECIAL_NUMBER -> SendResult.Rejected.SPECIAL_NUMBER
+                else -> SendResult.Rejected.INVALID_NUMBER
+            }
 
         private companion object {
-            const val HMAC = "HmacSHA256"
+            /** Each part has its number in one byte, in 3GPP TS 23.040, section 9.2.3.24.1. */
+            const val MAX_PARTS = 255
         }
     }

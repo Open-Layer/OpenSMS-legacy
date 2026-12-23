@@ -1,9 +1,12 @@
 package app.opensms.feature.gateway
 
+import app.opensms.core.data.ApiMessage
+import app.opensms.core.data.MessageFilter
+import app.opensms.core.data.Operations
+import app.opensms.core.data.Position
 import app.opensms.core.messaging.ApiMessages
-import app.opensms.core.messaging.ApiRequest
-import app.opensms.core.messaging.ApiResult
-import app.opensms.core.model.MessageAddress
+import app.opensms.core.messaging.ChangeResult
+import app.opensms.core.messaging.SendResult
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -11,14 +14,9 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.header
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.route
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 import javax.inject.Inject
 
 /** To send messages and to know what happened to them. The contract is in docs/openapi.yaml. */
@@ -26,154 +24,139 @@ internal class MessagesApi
     @Inject
     constructor(
         private val messages: ApiMessages,
-        private val history: HistoryApi,
+        private val operations: Operations,
     ) {
         fun install(route: Route) {
             route.route("/v1/messages") {
-                answer(HttpMethod.Get to { history.messages(call) }, HttpMethod.Post to { send(call) })
+                answer(HttpMethod.Get to { listMessages(call) }, HttpMethod.Post to { send(call) })
+                route("{id}") { answer(HttpMethod.Get to { call.respond(message(call.id).toJson()) }) }
+                route("{id}/cancel") { answer(HttpMethod.Post to { cancelMessage(call) }) }
+                route("{id}/retry") { answer(HttpMethod.Post to { retry(call) }) }
             }
-            route.route("/v1/messages/{id}") { answer(HttpMethod.Get to { read(call) }) }
-            route.route("/v1/conversations") { answer(HttpMethod.Get to { history.conversations(call) }) }
-            route.route("/v1/conversations/{id}/messages") {
-                answer(HttpMethod.Get to { history.conversation(call) })
+            route.route("/v1/operations") {
+                answer(HttpMethod.Get to { listOperations(call) })
+                route("{id}") { answer(HttpMethod.Get to { call.respond(operation(call.id).toJson()) }) }
+                route("{id}/messages") { answer(HttpMethod.Get to { listOperationMessages(call) }) }
+                route("{id}/cancel") { answer(HttpMethod.Post to { cancelOperation(call) }) }
             }
-            route.route("/v1/sims") { answer(HttpMethod.Get to { call.respond(sims()) }) }
         }
 
         private suspend fun send(call: ApplicationCall) {
             when (val result = messages.send(call.receiveRequest())) {
-                is ApiResult.Accepted -> {
-                    call.response.header(HttpHeaders.Location, "/v1/messages/${result.message.id}")
-                    call.respond(result.message.toJson(), HttpStatusCode.Accepted)
+                is SendResult.Accepted -> {
+                    call.response.header(HttpHeaders.Location, "/v1/operations/${result.operation.record.id}")
+                    if (result.repeated) call.response.header("Idempotency-Replayed", "true")
+                    call.respond(result.operation.toReceipt(), HttpStatusCode.Accepted)
                 }
 
-                is ApiResult.Repeated -> {
-                    call.respond(result.message.toJson())
-                }
-
-                is ApiResult.Rejected -> {
+                is SendResult.Rejected -> {
                     throw result.problem()
                 }
             }
         }
 
-        private suspend fun read(call: ApplicationCall) {
-            val message = call.parameters["id"]?.let { messages.find(it) ?: history.find(it) }
+        private suspend fun listMessages(call: ApplicationCall) {
+            val query = ApiQuery(call.request.queryParameters, ApiQuery.MESSAGES)
+            val page = page(query, query.messages())
+            call.respond(buildJsonObject { page.write(this, "messages", ApiMessage::toJson) })
+        }
+
+        private suspend fun listOperationMessages(call: ApplicationCall) {
+            val query = ApiQuery(call.request.queryParameters, ApiQuery.OPERATION_MESSAGES)
+            val id = operation(call.id).record.id
+            val page = page(query, query.messages(id))
             call.respond(
-                message?.toJson()
-                    ?: throw Problem(
-                        HttpStatusCode.NotFound,
-                        "message_not_found",
-                        "There is no message with this identifier, or it was not sent through the API",
-                    ),
+                buildJsonObject {
+                    put("operationId", id)
+                    page.write(this, "messages", ApiMessage::toShortJson)
+                },
             )
         }
 
-        private fun sims(): JsonObject {
-            val default = messages.defaultSim()
-            return buildJsonObject {
-                putJsonArray("sims") {
-                    messages.sims().forEach { sim ->
-                        addJsonObject {
-                            put("slot", sim.slot + 1)
-                            put("name", sim.name)
-                            put("default", sim == default)
-                        }
-                    }
-                }
+        private suspend fun page(
+            query: ApiQuery,
+            conditions: MessageFilter,
+        ): JsonPage<ApiMessage> {
+            val filter = query.number?.let { messages.withNumber(conditions, it) } ?: conditions
+            return JsonPage(
+                query,
+                operations.messages(filter, query.after, query.limit + 1),
+                operations.count(filter),
+            ) {
+                Position(it.record.createdAt, it.record.id)
             }
         }
+
+        private suspend fun listOperations(call: ApplicationCall) {
+            val query = ApiQuery(call.request.queryParameters, ApiQuery.OPERATIONS)
+            val filter = query.operations()
+            val page =
+                JsonPage(query, operations.list(filter, query.after, query.limit + 1), operations.count(filter)) {
+                    Position(it.record.createdAt, it.record.id)
+                }
+            call.respond(buildJsonObject { page.write(this, "operations") { it.toJson() } })
+        }
+
+        private suspend fun cancelMessage(call: ApplicationCall) {
+            messages.cancel(call.id).check(MESSAGE_NOT_FOUND, NOT_CANCELABLE)
+            call.respond(message(call.id).toJson())
+        }
+
+        private suspend fun cancelOperation(call: ApplicationCall) {
+            messages.cancelOperation(call.id).check(OPERATION_NOT_FOUND, NOT_CANCELABLE)
+            call.respond(operation(call.id).toJson())
+        }
+
+        private suspend fun retry(call: ApplicationCall) {
+            messages.retry(call.id).check(MESSAGE_NOT_FOUND, NOT_RETRYABLE)
+            call.respond(message(call.id).toJson(), HttpStatusCode.Accepted)
+        }
+
+        private suspend fun message(id: String): ApiMessage = operations.message(id) ?: throw problem(MESSAGE_NOT_FOUND)
+
+        private suspend fun operation(id: String) = operations.find(id) ?: throw problem(OPERATION_NOT_FOUND)
+
+        private fun ChangeResult.check(
+            notFound: String,
+            notPossible: String,
+        ) {
+            when (this) {
+                ChangeResult.DONE -> Unit
+                ChangeResult.NOT_FOUND -> throw problem(notFound)
+                ChangeResult.NOT_POSSIBLE -> throw problem(notPossible)
+            }
+        }
+
+        private fun problem(code: String): Problem =
+            when (code) {
+                MESSAGE_NOT_FOUND -> {
+                    Problem(HttpStatusCode.NotFound, code, "There is no message of the API with this identifier")
+                }
+
+                OPERATION_NOT_FOUND -> {
+                    Problem(HttpStatusCode.NotFound, code, "There is no operation with this identifier")
+                }
+
+                NOT_CANCELABLE -> {
+                    Problem(HttpStatusCode.Conflict, code, "There is nothing to cancel: it was already sent")
+                }
+
+                else -> {
+                    Problem(
+                        HttpStatusCode.Conflict,
+                        code,
+                        "Only a message that failed or was not delivered can be retried",
+                    )
+                }
+            }
+
+        private companion object {
+            const val MESSAGE_NOT_FOUND = "message_not_found"
+            const val OPERATION_NOT_FOUND = "operation_not_found"
+            const val NOT_CANCELABLE = "not_cancelable"
+            const val NOT_RETRYABLE = "not_retryable"
+        }
     }
 
-private fun ApiResult.Rejected.problem(): Problem =
-    when (this) {
-        ApiResult.KeyReused -> {
-            invalid("idempotency_key_reused", "This Idempotency-Key was used with another content")
-        }
-
-        ApiResult.Deleted -> {
-            Problem(
-                HttpStatusCode.Conflict,
-                "message_deleted",
-                "The message of this Idempotency-Key was deleted from the phone",
-            )
-        }
-
-        ApiResult.SimUnavailable -> {
-            invalid("sim_not_available", "There is no SIM ready in this slot")
-        }
-
-        ApiResult.EmergencyNumber -> {
-            invalid("emergency_number", "The API never sends to emergency numbers")
-        }
-
-        ApiResult.SpecialNumber -> {
-            invalid("destination_not_allowed", "The user has to allow short codes and premium numbers on the phone")
-        }
-
-        ApiResult.TooManyParts -> {
-            invalid("text_too_long", "The text does not fit in one message, of 255 parts at most")
-        }
-
-        ApiResult.Unavailable -> {
-            Problem(
-                HttpStatusCode.ServiceUnavailable,
-                "phone_not_ready",
-                "The phone could not store the message. Repeat the request with the same Idempotency-Key",
-            )
-        }
-    }
-
-private suspend fun ApplicationCall.receiveRequest(): ApiRequest {
-    val key = request.headers[IDEMPOTENCY_KEY]
-    if (key != null && !KEY.matches(key)) {
-        throw Problem(
-            HttpStatusCode.BadRequest,
-            "invalid_idempotency_key",
-            "Use from 1 to 255 visible ASCII characters",
-        )
-    }
-    val body = receiveObject()
-    if (!FIELDS.containsAll(body.keys)) throw invalid("unknown_field", "The valid fields are ${FIELDS.joinToString()}")
-    return ApiRequest(
-        recipient = body.recipient(),
-        text = body.text(),
-        simSlot = body.slot(),
-        client = request.local.remoteAddress,
-        key = key,
-    )
-}
-
-private fun JsonObject.recipient(): MessageAddress =
-    string("to")?.takeIf { E164.matches(it) || SHORT_CODE.matches(it) }?.let(::MessageAddress)
-        ?: throw invalid("invalid_recipient", "\"to\" must be a number in the E.164 format, such as +15555550100")
-
-private fun JsonObject.text(): String =
-    string("text")?.takeIf { it.isNotBlank() && NULL_CHARACTER !in it }
-        ?: throw invalid("invalid_text", "\"text\" must be a string that is not blank")
-
-/** The clients count the SIMs as the phone shows them, from 1. */
-private fun JsonObject.slot(): Int? {
-    val sim = get("sim") ?: JsonNull
-    if (sim == JsonNull) return null
-    return (sim as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.minus(1)
-        ?: throw invalid("invalid_sim", "\"sim\" must be the number of a slot")
-}
-
-private fun JsonObject.string(name: String): String? = (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-private fun invalid(
-    code: String,
-    title: String,
-) = Problem(HttpStatusCode.UnprocessableEntity, code, title)
-
-private const val IDEMPOTENCY_KEY = "Idempotency-Key"
-private const val NULL_CHARACTER = '\u0000'
-private val FIELDS = setOf("to", "text", "sim")
-private val KEY = Regex("[!-~]{1,255}")
-
-/** A country never starts with 0, and the shortest complete numbers have 7 digits. */
-private val E164 = Regex("""\+[1-9][0-9]{6,14}""")
-
-/** The numbers without the code of the country are longer. */
-private val SHORT_CODE = Regex("[0-9]{3,6}")
+/** The identifier in the address. */
+internal val ApplicationCall.id: String get() = parameters["id"].orEmpty()

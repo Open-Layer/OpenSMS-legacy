@@ -12,17 +12,17 @@ Open-source messaging app for Android that also works as an SMS and MMS gateway 
 
 ## Use the API
 
-In the app, open Settings > Local network API and turn it on. The phone shows its address, and the token only once.
+In the app, open Settings > Local network API > API settings and turn it on. The phone shows its address, and the token only once.
 
 ```bash
 curl http://192.168.1.20:8080/v1/messages \
   -H "Authorization: Bearer $OPENSMS_TOKEN" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-1024" \
-  -d '{"to": "+15555550100", "text": "Your order is ready"}'
+  -d '{"to": "+15555550100", "message": "Your order is ready"}'
 ```
 
-[docs/api-guide.md](docs/api-guide.md) explains how to use it step by step, with the status of the messages, the history and the errors. [docs/openapi.yaml](docs/openapi.yaml) describes every request and answer.
+[docs/api-guide.md](docs/api-guide.md) explains how to use it step by step: many people in one request, the status of the messages, how to cancel and retry them, and the errors. `to` can also be a list of numbers. [docs/openapi.yaml](docs/openapi.yaml) describes every request and answer.
 
 ## Know before you use it
 

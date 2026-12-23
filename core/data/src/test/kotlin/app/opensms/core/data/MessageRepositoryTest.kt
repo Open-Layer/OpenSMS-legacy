@@ -155,12 +155,12 @@ class MessageRepositoryTest {
         recipient: String,
     ): MessageId {
         repositories.outgoing.add(
-            AcceptedMessage(id, simSlot = null, parts = 1, acceptedAt = 1),
+            MessageRecord(id, segments = 1, createdAt = 1),
             MessageAddress(recipient),
             "hello",
-            sim = null,
+            subscriptionId = null,
         )
-        return MessageId(MessageId.Type.SMS, repositories.outgoing.find(id)!!.smsId)
+        return MessageId(MessageId.Type.SMS, repositories.outgoing.find(id)!!.smsId!!)
     }
 
     private fun insertSms(

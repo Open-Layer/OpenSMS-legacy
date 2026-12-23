@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.net.BindException
 import java.net.InetAddress
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -113,7 +114,7 @@ internal class Gateway
                 _status.value = GatewayStatus.NoNetwork
                 return
             }
-            val place = GatewayPlace(addresses.map { it.withPort(port) }.toSet()) { it.isLocal(vpn) }
+            val place = GatewayPlace(addresses.map { it.withPort(port) }.toSet(), Instant.now()) { it.isLocal(vpn) }
             val server = GatewayServer(addresses, port) { api.install(this, place) }
             try {
                 _status.value = server.tryToStart(port) ?: GatewayStatus.Running(place.hosts.map { "http://$it" })

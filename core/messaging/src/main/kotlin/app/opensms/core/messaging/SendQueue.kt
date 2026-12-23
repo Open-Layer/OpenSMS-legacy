@@ -1,10 +1,11 @@
 package app.opensms.core.messaging
 
 import android.util.Log
-import app.opensms.core.data.AcceptedMessage
-import app.opensms.core.data.OutgoingPart
-import app.opensms.core.data.OutgoingRecord
+import app.opensms.core.data.MessageRecord
+import app.opensms.core.data.OperationRecord
 import app.opensms.core.data.OutgoingRepository
+import app.opensms.core.data.PartRecord
+import app.opensms.core.data.Prepared
 import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageAddress
 import app.opensms.core.model.MessageStatus
@@ -14,39 +15,54 @@ import app.opensms.core.telephony.MessageTransport
 import app.opensms.core.telephony.SendReport
 import app.opensms.core.telephony.SendReport.Outcome
 import app.opensms.core.telephony.SendReportHandler
+import app.opensms.core.telephony.SimCards
 import app.opensms.core.telephony.SmsRole
 import app.opensms.core.telephony.SmsRoleStatus
 import app.opensms.core.telephony.countSmsParts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.time.Clock
-import java.util.UUID
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Sends every message, one by one, and keeps their status after restarts.
  *
- * It never sends a message again if the first attempt could have reached the network. See
- * docs/adr/0008-outbound-queue-and-delivery-status.md.
+ * It never sends a message again by itself if the first attempt could have reached the network. See
+ * docs/adr/0008-outbound-queue-and-delivery-status.md and docs/adr/0020-operations-and-bulk-sending.md.
  */
 @Singleton
+@Suppress("TooManyFunctions") // All of them need the same lock.
 class SendQueue
     @Inject
     internal constructor(
         private val messages: OutgoingRepository,
         private val transport: MessageTransport,
         private val role: SmsRole,
-        private val alarm: QueueAlarm,
-        private val clock: Clock,
+        private val sims: SimCards,
+        private val settings: SendingSettings,
+        private val timer: QueueTimer,
     ) : SendReportHandler {
         private val mutex = Mutex()
-        private var abandonedClosed = false
+        private val serving = Mutex()
+        private val wakeUps = Channel<Unit>(Channel.CONFLATED)
+        private var prepared = false
+
+        /** The messages of the API wait while it is off. */
+        @Volatile
+        internal var apiOpen = false
+
+        /** When the last message of a request with many people was sent, and how long the next one waits. */
+        private var lastBulk = 0L
+        private var bulkWait = 0L
+
+        private val allowed: Boolean get() = role.status == SmsRoleStatus.HELD
 
         /** Continues the work of the previous run, and reacts when OpenSMS stops being the default app. */
         fun start(scope: CoroutineScope) {
@@ -55,50 +71,142 @@ class SendQueue
         }
 
         /**
-         * Stores the message and sends it.
+         * Stores a message that the user wrote and sends it.
          *
-         * @param origin the request of the API, or `null` if the user wrote the message on the phone.
          * @return the identifier of the message, or `null` if OpenSMS is not the default app.
          */
         suspend fun enqueue(
             recipient: MessageAddress,
             text: String,
             sim: SimCard?,
-            origin: ApiOrigin? = null,
         ): String? {
-            val accepted =
-                AcceptedMessage(
-                    id = UUID.randomUUID().toString(),
-                    simSlot = sim?.slot,
-                    parts = countSmsParts(text),
-                    acceptedAt = clock.millis(),
-                    client = origin?.client,
-                    keyHash = origin?.keyHash,
-                    contentHash = origin?.contentHash,
+            val message =
+                MessageRecord(
+                    id = Identifier.MESSAGE.create(),
+                    requestedSlot = sim?.slot,
+                    segments = countSmsParts(text),
+                    createdAt = timer.now,
                 )
             val added =
                 exclusively {
-                    val held = role.status == SmsRoleStatus.HELD
-                    (held && messages.add(accepted, recipient, text, sim)).also { if (it) advance() }
+                    (allowed && messages.add(message, recipient, text, sim?.subscriptionId)).also { if (it) advance() }
                 }
-            return accepted.id.takeIf { added }
+            return message.id.takeIf { added }
         }
 
+        /**
+         * Stores a request of the API. [serve] sends its messages.
+         *
+         * @return `false` if OpenSMS is not the default app.
+         */
+        internal suspend fun enqueue(
+            operation: OperationRecord,
+            messages: List<MessageRecord>,
+        ): Boolean {
+            if (!allowed) return false
+            this.messages.add(operation, messages)
+            wakeUp()
+            return true
+        }
+
+        /** Sends the messages of the API until it is cancelled. If the API restarts, the previous call ends first. */
+        internal suspend fun serve(): Unit =
+            serving.withLock {
+                apiOpen = true
+                try {
+                    while (true) {
+                        val wait = step()
+                        if (wait == null) {
+                            // The alarm covers the long waits.
+                            wakeUps.receive()
+                        } else {
+                            timer.keepAwake(wait)
+                            withTimeoutOrNull(wait) { wakeUps.receive() }
+                        }
+                    }
+                } finally {
+                    apiOpen = false
+                }
+            }
+
+        /**
+         * Sends what is due.
+         *
+         * @return how long the next message of a request with many people has to wait, or `null` if there is none.
+         */
+        internal suspend fun step(): Long? =
+            exclusively {
+                advance()
+                val pending = messages.nextDue(timer.now, api = true, bulk = true) != null
+                bulkLeft().coerceAtLeast(SHORTEST_WAIT).takeIf { pending }
+            }
+
         /** Sends what is due, and decides when to continue. */
-        suspend fun process() = exclusively { advance() }
+        suspend fun process() {
+            exclusively { advance() }
+            wakeUps.trySend(Unit)
+        }
+
+        /** @return whether the message had not been sent yet. */
+        internal suspend fun cancel(id: String): Boolean =
+            cancelAll { listOfNotNull(messages.find(id)?.takeIf { it.status.waiting }) }
+
+        /** @return whether some message of the operation had not been sent yet. */
+        internal suspend fun cancelOperation(id: String): Boolean = cancelAll { messages.waiting(id) }
+
+        private suspend fun cancelAll(find: suspend () -> List<MessageRecord>): Boolean =
+            exclusively {
+                val waiting = find()
+                messages.cancel(waiting, timer.now)
+                waiting.isNotEmpty()
+            }
+
+        /**
+         * Sends a message of the API again, because the user or the client asked for it.
+         *
+         * @return `false` if it could have arrived, or if the user deleted it.
+         */
+        internal suspend fun retry(id: String): Boolean {
+            val restarted =
+                exclusively {
+                    val record = messages.find(id)?.takeIf { it.status.retryable && it.number != null }
+                    record?.let { messages.changeStatus(it.restarted(timer.now)) } != null
+                }
+            if (restarted) wakeUp()
+            return restarted
+        }
+
+        private fun wakeUp() {
+            // The phone could sleep before the message is sent.
+            timer.keepAwake(0)
+            wakeUps.trySend(Unit)
+        }
 
         private suspend fun advance() {
             closeExpired()
-            if (role.status == SmsRoleStatus.HELD) {
-                abandonedClosed = abandonedClosed || messages.closeAbandoned()
-                val queued = messages.withStatus(MessageStatus.QUEUED)
-                queued.filter { it.nextAttemptAt <= clock.millis() }.forEach { send(it) }
-                messages.storePending()
+            if (allowed) {
+                prepareOnce()
+                messages.storePending(timer.now)
+                do {
+                    val next = messages.nextDue(timer.now, api = apiOpen, bulk = bulkLeft() == 0L)
+                    next?.let { send(it) }
+                } while (next != null)
             } else {
-                messages.withStatus(MessageStatus.QUEUED).forEach { fail(it, FailureReason.ROLE_LOST) }
+                messages.withStatus(MessageStatus.QUEUED).forEach {
+                    messages.changeStatus(it.with(MessageStatus.FAILED, timer.now, FailureReason.ROLE_LOST))
+                }
             }
             schedule()
         }
+
+        private suspend fun prepareOnce() {
+            if (prepared) return
+            messages.completeOld()
+            prepared = messages.closeAbandoned()
+        }
+
+        /** If the clock of the phone changes, the next one does not wait. */
+        private fun bulkLeft(): Long = (lastBulk + bulkWait - timer.now).takeIf { it in 1..bulkWait } ?: 0
 
         override suspend fun onReport(report: SendReport) =
             exclusively {
@@ -107,27 +215,42 @@ class SendQueue
                     save(report, record)
                     when (val result = messages.parts(record).result(report.parts)) {
                         null -> Unit
-                        Outcome.Sent -> update(record, MessageStatus.SENT)
-                        Outcome.Delivered -> update(record, MessageStatus.DELIVERED)
+                        Outcome.Sent -> finish(record, MessageStatus.SENT)
+                        Outcome.Delivered -> finish(record, MessageStatus.DELIVERED)
+                        Outcome.Undelivered -> finish(record, MessageStatus.UNDELIVERED, FailureReason.NOT_DELIVERED)
                         is Outcome.Failed -> onFailure(record, result.reason)
                     }
                     schedule()
                 }
             }
 
+        private suspend fun send(queued: MessageRecord) {
+            if (queued.bulk) {
+                lastBulk = timer.now
+                bulkWait = queued.segments * settings.read().interval * SECOND
+            }
+            val slot = queued.requestedSlot ?: sims.default()?.slot
+            val subscriptionId = sims.active().find { it.slot == slot }?.subscriptionId
+            val ready = messages.prepare(queued.copy(simSlot = slot), subscriptionId, timer.now)
+            if (ready == null) {
+                // If the message is still there, the message store failed.
+                val waiting = messages.find(queued.id)?.takeIf { it.status == MessageStatus.QUEUED }
+                waiting?.let { messages.postpone(it, timer.now + MINUTE) }
+            } else {
+                send(ready)
+            }
+        }
+
         @Suppress("TooGenericExceptionCaught") // After an unexpected error, nobody knows if the message was sent.
-        private suspend fun send(queued: OutgoingRecord) {
-            val message = messages.message(queued) ?: return
+        private suspend fun send(ready: Prepared) {
             // It is stored before sending. If the app stops here, the message is not sent again.
-            val record = queued.copy(attempt = queued.attempt + 1)
-            update(record, MessageStatus.SENDING)
+            val attempt = ready.record.attempt + 1
+            val record = ready.record.copy(attempt = attempt).with(MessageStatus.PROCESSING, timer.now)
+            messages.start(record, Identifier.ATTEMPT.create())
             try {
-                val handover = transport.send(message, record.attempt)
-                if (handover is Handover.Rejected) {
-                    onFailure(
-                        record.copy(status = MessageStatus.SENDING),
-                        handover.reason,
-                    )
+                when (val handover = transport.send(ready.message, attempt)) {
+                    Handover.Accepted -> messages.update(record.with(MessageStatus.SUBMITTED, timer.now))
+                    is Handover.Rejected -> onFailure(record, handover.reason)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -138,57 +261,48 @@ class SendQueue
 
         private suspend fun save(
             report: SendReport,
-            record: OutgoingRecord,
+            record: MessageRecord,
         ) {
             val part =
                 messages.parts(record).find { it.part == report.part }
-                    ?: OutgoingPart(record.id, record.attempt, report.part)
-            messages.save(
-                when (val outcome = report.outcome) {
-                    Outcome.Sent -> part.copy(sent = true, failure = null)
-                    Outcome.Delivered -> part.copy(sent = true, delivered = true, failure = null)
-                    is Outcome.Failed -> part.copy(failure = outcome.reason)
-                },
-            )
+                    ?: PartRecord(record.id, record.attempt, report.part)
+            messages.save(part.with(report.outcome))
         }
 
         /** A late failure of a message with an unknown result is not retried: the user could have sent it again. */
         private suspend fun onFailure(
-            record: OutgoingRecord,
+            record: MessageRecord,
             reason: FailureReason,
         ) {
-            val next = RETRY_MINUTES.getOrNull(record.attempt - 1)?.let { clock.millis() + it * MINUTE }
-            val inTime = next != null && next <= record.acceptedAt + MAX_AGE
-            if (reason.temporary && inTime && record.status == MessageStatus.SENDING) {
-                update(record.copy(nextAttemptAt = next), MessageStatus.QUEUED, reason)
+            val next = if (record.status.inProgress) record.nextAttempt(settings.read(), timer.now) else null
+            if (reason.temporary && next != null) {
+                messages.update(record.with(MessageStatus.QUEUED, timer.now, reason).copy(nextAttemptAt = next))
             } else {
-                fail(record, reason)
+                finish(record, MessageStatus.FAILED, reason)
             }
         }
 
-        private suspend fun fail(
-            record: OutgoingRecord,
-            reason: FailureReason,
-        ) = update(record, MessageStatus.FAILED, reason)
-
-        private suspend fun update(
-            record: OutgoingRecord,
+        private suspend fun finish(
+            record: MessageRecord,
             status: MessageStatus,
             failure: FailureReason? = null,
-        ) = messages.update(record.copy(status = status, failure = failure, updatedAt = clock.millis()))
+        ) {
+            // Each part of a long message can confirm the same.
+            if (record.status != status) messages.update(record.with(status, timer.now, failure))
+        }
 
         private suspend fun closeExpired() {
             messages
-                .withStatus(MessageStatus.SENDING)
-                .filter { it.updatedAt + REPORT_TIMEOUT <= clock.millis() }
-                .forEach { update(it, MessageStatus.UNKNOWN) }
+                .withStatus(MessageStatus.PROCESSING, MessageStatus.SUBMITTED)
+                .filter { it.updatedAt + REPORT_TIMEOUT <= timer.now }
+                .forEach { finish(it, MessageStatus.UNKNOWN) }
         }
 
         private suspend fun schedule() {
-            val retries = messages.withStatus(MessageStatus.QUEUED).map { it.nextAttemptAt }
-            val timeouts = messages.withStatus(MessageStatus.SENDING).map { it.updatedAt + REPORT_TIMEOUT }
+            val times =
+                listOfNotNull(messages.nextAttempt(api = apiOpen), messages.oldestInProgress()?.plus(REPORT_TIMEOUT))
             // A message can still be due if the store failed, so the alarm is never immediate.
-            alarm.set((retries + timeouts).minOrNull()?.coerceAtLeast(clock.millis() + MINUTE))
+            timer.setAlarm(times.minOrNull()?.coerceAtLeast(timer.now + MINUTE))
         }
 
         /** Closing a screen must not interrupt a message that is being sent. */
@@ -197,16 +311,14 @@ class SendQueue
 
         internal companion object {
             private const val TAG = "OpenSMS"
-            const val MINUTE = 60_000L
-
-            /** Time between the 5 attempts. */
-            val RETRY_MINUTES = listOf(1, 5, 15, 30)
-            const val MAX_AGE = 60 * MINUTE
+            const val SECOND = 1_000L
+            const val MINUTE = 60 * SECOND
+            private const val SHORTEST_WAIT = 100L
 
             /** Android reports the result in seconds, unless the phone restarts. */
             const val REPORT_TIMEOUT = 5 * MINUTE
 
             private val WAITING_FOR_REPORTS =
-                setOf(MessageStatus.SENDING, MessageStatus.SENT, MessageStatus.UNKNOWN)
+                setOf(MessageStatus.PROCESSING, MessageStatus.SUBMITTED, MessageStatus.SENT, MessageStatus.UNKNOWN)
         }
     }

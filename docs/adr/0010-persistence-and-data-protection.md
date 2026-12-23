@@ -41,4 +41,4 @@ Android has a shared message store, and the default messaging app is responsible
 
 ## Supersedes / Superseded by
 
-None.
+[ADR 0020](0020-operations-and-bulk-sending.md) changes the data of the gateway.

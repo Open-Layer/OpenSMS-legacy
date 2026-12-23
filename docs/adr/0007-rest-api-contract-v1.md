@@ -57,4 +57,4 @@ There is no bulk or scheduled sending in v1.
 
 ## Supersedes / Superseded by
 
-None.
+[ADR 0020](0020-operations-and-bulk-sending.md) changes the contract.

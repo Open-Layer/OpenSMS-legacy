@@ -1,11 +1,14 @@
 package app.opensms.core.data
 
 import android.app.Application
+import android.content.ContentUris
+import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
-import androidx.room3.Room
-import androidx.sqlite.driver.AndroidSQLiteDriver
+import android.provider.Telephony.Sms
 import androidx.test.core.app.ApplicationProvider
+import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageStatus
+import app.opensms.core.model.OperationStatus
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,7 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 
-/** An update of the app must not lose the messages that are waiting. */
+/** An update of the app must not lose the messages that are waiting, nor what happened with the others. */
 @RunWith(RobolectricTestRunner::class)
 class GatewayDatabaseTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
@@ -24,22 +27,80 @@ class GatewayDatabaseTest {
     @Test
     fun `the data of the first version is still there`() =
         runTest {
-            createFirstVersion()
+            create(version = 1) {
+                execSQL("INSERT INTO outgoing_message VALUES ('a', 1, 0, 'QUEUED', NULL, 0, 1, 1, 1, 1)")
+            }
 
-            val database =
-                Room
-                    .databaseBuilder<GatewayDatabase>(application, NAME)
-                    .setDriver(AndroidSQLiteDriver())
-                    .build()
-
-            assertEquals(MessageStatus.QUEUED, database.outgoing().find("a")?.status)
-            assertNull(database.accepted().find("a"))
-            database.close()
+            open { messages, _ ->
+                val message = checkNotNull(messages.find("a"))
+                assertEquals(MessageStatus.QUEUED, message.status)
+                assertNull(message.operationId)
+            }
         }
 
+    @Test
+    fun `each message of the API becomes an operation`() =
+        runTest {
+            FakeMessageStore.register()
+            val smsId = addToStore("+15555550101", "hello")
+            create(version = 2) {
+                execSQL("INSERT INTO outgoing_message VALUES ('sent', $smsId, 1, 'SENT', NULL, 1, 10, 10, 20, 1)")
+                execSQL("INSERT INTO accepted_message VALUES ('sent', 1, 2, 10, '192.168.1.9', 'key', 'content')")
+                execSQL("INSERT INTO outgoing_part VALUES ('sent', 1, 0, 1, 0, NULL)")
+                execSQL("INSERT INTO outgoing_message VALUES ('busy', 98, 0, 'SENDING', NULL, 1, 11, 11, 11, 1)")
+                execSQL("INSERT INTO accepted_message VALUES ('busy', 0, 1, 11, '192.168.1.9', NULL, NULL)")
+                execSQL("INSERT INTO accepted_message VALUES ('deleted', 0, 1, 12, '192.168.1.9', 'other', 'x')")
+                execSQL("INSERT INTO outgoing_message VALUES ('phone', 99, 0, 'QUEUED', 'NO_SERVICE', 2, 13, 9, 13, 1)")
+                execSQL("INSERT INTO accepted_message VALUES ('phone', 0, 1, 13, NULL, NULL, NULL)")
+            }
+
+            open { messages, operations ->
+                OutgoingRepository(messages, operations, SmsStore(application)).completeOld()
+
+                val sent = checkNotNull(operations.message("sent"))
+                assertEquals("+15555550101" to "hello", sent.record.number to sent.text)
+                assertEquals(listOf(MessageStatus.SENT, 2, 1), sent.record.run { listOf(status, segments, attempt) })
+                assertEquals(20L to null, sent.record.sentAt to sent.record.deliveredAt)
+                assertEquals(1, messages.parts("sent", attempt = 1).size)
+                assertEquals(MessageStatus.SENT, operations.attempts("sent").single().status)
+                assertEquals(MessageStatus.SUBMITTED, messages.find("busy")?.status)
+                val phone = checkNotNull(messages.find("phone"))
+                assertEquals(MessageStatus.QUEUED to FailureReason.NO_SERVICE, phone.status to phone.failure)
+                assertNull(phone.operationId)
+
+                val all = Operations(operations)
+                assertEquals(3, all.count(OperationFilter()))
+                val operation = checkNotNull(all.withKey("key"))
+                assertEquals("op_sent" to OperationStatus.COMPLETED, operation.run { record.id to stats.toStatus() })
+                // A client that repeats its request does not send it again.
+                assertEquals("op_deleted", all.withKey("other")?.record?.id)
+            }
+        }
+
+    private suspend fun open(block: suspend (MessageDao, OperationDao) -> Unit) {
+        val database = DatabaseModule.open(application, NAME)
+        block(database.messages(), database.operations())
+        database.close()
+    }
+
+    private fun addToStore(
+        address: String,
+        text: String,
+    ): Long {
+        val values =
+            ContentValues().apply {
+                put(Sms.ADDRESS, address)
+                put(Sms.BODY, text)
+            }
+        return ContentUris.parseId(checkNotNull(application.contentResolver.insert(Sms.CONTENT_URI, values)))
+    }
+
     /** With the schema that Room exported for it. */
-    private fun createFirstVersion() {
-        val schema = JSONObject(File("schemas/${GatewayDatabase::class.java.name}/1.json").readText())
+    private fun create(
+        version: Int,
+        insert: SQLiteDatabase.() -> Unit,
+    ) {
+        val schema = JSONObject(File("schemas/${GatewayDatabase::class.java.name}/$version.json").readText())
         val content = schema.getJSONObject("database")
         val file = application.getDatabasePath(NAME).apply { parentFile?.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(file, null).use { database ->
@@ -52,8 +113,8 @@ class GatewayDatabaseTest {
             }
             val setup = content.getJSONArray("setupQueries")
             repeat(setup.length()) { database.execSQL(setup.getString(it)) }
-            database.execSQL("INSERT INTO outgoing_message VALUES ('a', 1, 0, 'QUEUED', NULL, 0, 1, 1, 1, 1)")
-            database.version = 1
+            database.insert()
+            database.version = version
         }
     }
 

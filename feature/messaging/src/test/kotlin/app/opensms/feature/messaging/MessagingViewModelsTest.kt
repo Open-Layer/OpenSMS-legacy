@@ -153,7 +153,7 @@ class MessagingViewModelsTest {
                     .ready { it.messages.size == 2 }
                     .messages
                     .first()
-            assertEquals("On my way" to MessageStatus.SENDING, newest.text to newest.status)
+            assertEquals("On my way" to MessageStatus.SUBMITTED, newest.text to newest.status)
         }
 
     @Test

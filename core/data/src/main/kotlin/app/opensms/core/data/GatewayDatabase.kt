@@ -13,16 +13,25 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-/** Data that does not belong in the message store. See docs/adr/0010-persistence-and-data-protection.md. */
+/** Data that does not belong in the message store. See docs/adr/0020-operations-and-bulk-sending.md. */
 @Database(
-    entities = [OutgoingRecord::class, OutgoingPart::class, AcceptedMessage::class],
-    version = 2,
+    entities = [
+        OperationRecord::class,
+        MessageRecord::class,
+        AttemptRecord::class,
+        PartRecord::class,
+        EventRecord::class,
+        SettingRecord::class,
+    ],
+    version = 3,
     autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 internal abstract class GatewayDatabase : RoomDatabase() {
-    abstract fun outgoing(): OutgoingDao
+    abstract fun messages(): MessageDao
 
-    abstract fun accepted(): AcceptedDao
+    abstract fun operations(): OperationDao
+
+    abstract fun settings(): SettingDao
 }
 
 @Module
@@ -32,12 +41,24 @@ internal object DatabaseModule {
     @Singleton
     fun database(
         @ApplicationContext context: Context,
+    ): GatewayDatabase = open(context, "gateway.db")
+
+    fun open(
+        context: Context,
+        name: String,
     ): GatewayDatabase =
-        Room.databaseBuilder<GatewayDatabase>(context, "gateway.db").setDriver(AndroidSQLiteDriver()).build()
+        Room
+            .databaseBuilder<GatewayDatabase>(context, name)
+            .setDriver(AndroidSQLiteDriver())
+            .addMigrations(AddOperations)
+            .build()
 
     @Provides
-    fun outgoing(database: GatewayDatabase): OutgoingDao = database.outgoing()
+    fun messages(database: GatewayDatabase): MessageDao = database.messages()
 
     @Provides
-    fun accepted(database: GatewayDatabase): AcceptedDao = database.accepted()
+    fun operations(database: GatewayDatabase): OperationDao = database.operations()
+
+    @Provides
+    fun settings(database: GatewayDatabase): SettingDao = database.settings()
 }

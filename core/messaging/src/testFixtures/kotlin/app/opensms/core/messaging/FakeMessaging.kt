@@ -19,16 +19,17 @@ class FakeMessaging(
     private val clock: Clock = Clock.systemUTC(),
 ) {
     private val roles = shadowOf(application.getSystemService(RoleManager::class.java))
+    private val sims = SimCards(application)
 
     val transport = RecordingTransport()
     val sent: List<OutgoingMessage> get() = transport.sent
+    val settings = SendingSettings(repositories.settings)
     val queue = newQueue()
     val destinations = DestinationSettings(application)
     val access = MessagingAccess(SmsRole(application))
-    val sender =
-        MessageSender(queue, repositories.outgoing, repositories.messages, SimCards(application), transport)
-    val history = ApiHistory(repositories.history, repositories.outgoing, repositories.accepted, sender)
-    val api = newApi()
+    val sender = MessageSender(queue, repositories.outgoing, repositories.messages, sims, transport)
+    val history = ApiHistory(repositories.history, sender)
+    val api = newApi(queue)
 
     init {
         roles.addAvailableRole(RoleManager.ROLE_SMS)
@@ -36,11 +37,26 @@ class FakeMessaging(
     }
 
     /** As after a restart of the app. */
-    fun newQueue() = SendQueue(repositories.outgoing, transport, SmsRole(application), QueueAlarm(application), clock)
+    fun newQueue() =
+        SendQueue(
+            repositories.outgoing,
+            transport,
+            SmsRole(application),
+            sims,
+            settings,
+            QueueTimer(application, clock),
+        )
 
-    fun newApi() = ApiMessages(newQueue(), history, repositories.accepted, sender, newRules(), clock)
+    fun newApi(queue: SendQueue = newQueue()): ApiMessages {
+        val numbers = PhoneNumbers(destinations, Destinations(EmergencyNumbers(application)))
+        return ApiMessages(queue, repositories.operations, sender, numbers, clock)
+    }
 
-    private fun newRules() = SendRules(destinations, Destinations(EmergencyNumbers(application)))
+    /** Sends what the API has to send now, as while it is on. */
+    suspend fun sendDue() {
+        queue.apiOpen = true
+        queue.step()
+    }
 
     /** @param reason `null` to accept the messages again. */
     fun rejectWith(reason: FailureReason?) {

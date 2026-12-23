@@ -29,9 +29,13 @@ class GatewayServerTest {
     private val token = GatewayToken(application, clock)
     private val valid = token.create()
     private val messaging = FakeMessaging(application)
-    private val history = HistoryApi(messaging.history, GatewaySettings(application))
     private val api =
-        GatewayApi(GatewayAccess(token, FailedAttempts(clock)), MessagesApi(messaging.api, history))
+        GatewayApi(
+            GatewayAccess(token, FailedAttempts(clock)),
+            PhoneApi(application, messaging.api, messaging.repositories.operations),
+            MessagesApi(messaging.api, messaging.repositories.operations),
+            HistoryApi(messaging.history, GatewaySettings(application)),
+        )
     private var allowed = true
     private var server = server()
 
@@ -170,7 +174,7 @@ class GatewayServerTest {
 
     private fun server() =
         GatewayServer(setOf(LOCALHOST), port) {
-            api.install(this, GatewayPlace(setOf("127.0.0.1:$port")) { allowed })
+            api.install(this, GatewayPlace(setOf("127.0.0.1:$port"), clock.instant()) { allowed })
         }
 
     private fun bearer(token: String) = mapOf("Authorization" to "Bearer $token")

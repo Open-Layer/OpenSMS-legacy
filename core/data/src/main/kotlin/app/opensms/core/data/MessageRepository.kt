@@ -33,7 +33,7 @@ class MessageRepository
     @Inject
     internal constructor(
         @param:ApplicationContext private val context: Context,
-        private val outgoing: OutgoingDao,
+        private val outgoing: OutgoingRepository,
     ) {
         private val resolver = context.contentResolver
 
@@ -113,13 +113,13 @@ class MessageRepository
         /** The messages are still unread, but they are not notified again. */
         suspend fun markSeen(conversationId: Long) = mark(conversationId, Sms.SEEN)
 
-        /** Deletes the message and its gateway record. If it was waiting to be sent, it is not sent. */
+        /** Deletes the message, also from the queue. If it was waiting to be sent, it is not sent. */
         suspend fun delete(id: MessageId) =
             finishing {
                 when (id.type) {
                     MessageId.Type.SMS -> {
                         resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, id.value), null, null)
-                        outgoing.delete(listOf(id.value))
+                        outgoing.forget(listOf(id.value), System.currentTimeMillis())
                     }
 
                     MessageId.Type.MMS -> {
@@ -128,7 +128,7 @@ class MessageRepository
                 }
             }
 
-        /** Deletes all the messages of the conversation and their gateway records. */
+        /** Deletes all the messages of the conversation, also from the queue. */
         suspend fun deleteConversation(id: Long) =
             finishing {
                 val smsIds =
@@ -136,7 +136,7 @@ class MessageRepository
                         cursor.rows { long(Sms._ID) }.toList()
                     }
                 resolver.delete(ContentUris.withAppendedId(Threads.CONTENT_URI, id), null, null)
-                smsIds.chunked(MAX_SQL_VARIABLES).forEach { outgoing.delete(it) }
+                outgoing.forget(smsIds, System.currentTimeMillis())
             }
 
         private suspend fun mark(
@@ -186,7 +186,7 @@ class MessageRepository
                             status =
                                 when (int(Mms.MESSAGE_BOX)) {
                                     Mms.MESSAGE_BOX_INBOX -> null
-                                    Mms.MESSAGE_BOX_OUTBOX -> MessageStatus.SENDING
+                                    Mms.MESSAGE_BOX_OUTBOX -> MessageStatus.SUBMITTED
                                     Mms.MESSAGE_BOX_FAILED -> MessageStatus.FAILED
                                     else -> MessageStatus.SENT
                                 },
@@ -203,8 +203,5 @@ class MessageRepository
             const val MMS_RECEIVED = 132
 
             const val MILLIS = 1_000L
-
-            /** SQLite accepts 999 in Android 10. */
-            const val MAX_SQL_VARIABLES = 500
         }
     }

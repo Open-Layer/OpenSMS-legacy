@@ -33,6 +33,9 @@ class MessageSender
         /** The SIM that is used if the user does not choose another one. */
         fun defaultSim(): SimCard? = simCards.default()
 
+        /** @return the ISO code of the country of a SIM, or of the default one, if known. */
+        internal fun country(slot: Int?): String? = simCards.country(slot)
+
         /** @return how many SMS the text uses. The carrier charges each one. */
         fun countParts(text: String): Int = countSmsParts(text)
 

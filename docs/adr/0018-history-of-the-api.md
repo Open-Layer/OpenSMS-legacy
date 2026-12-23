@@ -31,4 +31,4 @@
 
 ## Supersedes / Superseded by
 
-Completes [ADR 0007](0007-rest-api-contract-v1.md).
+Completes [ADR 0007](0007-rest-api-contract-v1.md). [ADR 0020](0020-operations-and-bulk-sending.md) changes the format and the filters.

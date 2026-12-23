@@ -32,7 +32,16 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Access token for the API. It is shown once, the phone keeps only its hash, and an address is blocked for 15 minutes after 10 wrong tokens. The API cannot be on without it.
 - HTTP server for the API, which the user turns on in the settings. It works only in the local network.
 
+- One request for many people. The phone sends the messages one by one, with a pause of 10 seconds that the user can change, and a message to one person does not wait for them.
+- Operations: each request has the count of its messages by status. The API and the phone can read them, cancel what was not sent and retry what failed.
+- `GET /v1/status`, with the version of the app and the totals.
+- Dashboard of the API on the phone, with the totals, the operations, the messages with their attempts, and the events and errors.
+- The user chooses how many times the phone tries to send a message.
+- New statuses, such as `UNDELIVERED` when the network says that a message will not arrive.
+
 ### Changed
 
+- New contract of the API, which replaces the previous one: `message`, `slot` from 0, `segments`, statuses in capital letters, and always an operation in the answer. `GET /v1/messages` has only the messages of the API.
+- The phone keeps the number and the text of the messages of the API for 30 days.
 - The API and the app do not limit how many messages can be sent.
 - Project documentation, to reflect the approved v1 scope and architecture.
