@@ -38,14 +38,50 @@ Send a data message with these fields. All of them are strings:
 
 Always use the priority `high`. With the normal one, Android can keep the request for hours while nobody uses the phone. With `ttl`, Google discards the request if it cannot deliver it in that time.
 
-These examples send the same request in several languages: [Python](#python), [JavaScript](#javascript-nodejs), [PHP](#php), [C#](#c-net), [Go](#go), [Rust](#rust) and [curl](#curl). They read the private key of the service account from `service-account.json`, and these two variables:
+These examples send the same request: [curl](#curl), [Python](#python), [JavaScript](#javascript-nodejs), [PHP](#php), [C#](#c-net), [Go](#go) and [Rust](#rust). All of them need the private key of the service account in `service-account.json`, and two variables:
 
 ```bash
 export OPENSMS_FID='the address of the phone'
 export OPENSMS_API_KEY='the API key of the phone'
 ```
 
-In all of them, `key` is the `idempotencyKey`. Use a different one for each request, and repeat the request with the same one if there is an error.
+Write a different `idempotencyKey` for each request. If there is an error, repeat the request with the same one.
+
+### curl
+
+It is useful to try it by hand. Ask Google for a permission with [`gcloud`](https://cloud.google.com/sdk/docs/install):
+
+```bash
+gcloud auth activate-service-account --key-file=service-account.json
+export ACCESS_TOKEN=$(gcloud auth print-access-token)
+export PROJECT_ID='the project_id of service-account.json'
+```
+
+`gcloud` keeps using this account until you choose another one with `gcloud config set account`.
+
+Then, send the request:
+
+```bash
+curl --fail-with-body --max-time 15 \
+  "https://fcm.googleapis.com/v1/projects/$PROJECT_ID/messages:send" \
+  --header "Authorization: Bearer $ACCESS_TOKEN" \
+  --header "Content-Type: application/json" \
+  --data @- <<END
+{
+  "message": {
+    "fid": "$OPENSMS_FID",
+    "data": {
+      "request": "{\"to\":[\"+15555550100\",\"+15555550101\"],\"message\":\"Tomorrow we open at 9\",\"reference\":\"notice-12\"}",
+      "apiKey": "$OPENSMS_API_KEY",
+      "idempotencyKey": "notice-12"
+    },
+    "android": { "priority": "high", "ttl": "3600s" }
+  }
+}
+END
+```
+
+`request` is a JSON inside a string, so each of its quotes needs a `\`. The permission works for one hour. In a system that works alone, use one of the other languages, which ask for it when they need it.
 
 ### Python
 
@@ -58,28 +94,33 @@ import os
 from google.auth.transport.requests import AuthorizedSession
 from google.oauth2 import service_account
 
-SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
-credentials = service_account.Credentials.from_service_account_file("service-account.json", scopes=[SCOPE])
-google = AuthorizedSession(credentials)
+# 1. The permission of Google
+account = service_account.Credentials.from_service_account_file(
+    "service-account.json",
+    scopes=["https://www.googleapis.com/auth/firebase.messaging"],
+)
+google = AuthorizedSession(account)
 
+# 2. What the phone has to send
+request = {
+    "to": ["+15555550100", "+15555550101"],
+    "message": "Tomorrow we open at 9",
+    "reference": "notice-12",
+}
 
-def send(to, message, key, **options):
-    request = {"to": to, "message": message, **options}
-    push = {
-        "fid": os.environ["OPENSMS_FID"],
-        "data": {
-            "request": json.dumps(request, ensure_ascii=False, separators=(",", ":")),
-            "apiKey": os.environ["OPENSMS_API_KEY"],
-            "idempotencyKey": key,
-        },
-        "android": {"priority": "high", "ttl": "3600s"},
-    }
-    url = f"https://fcm.googleapis.com/v1/projects/{credentials.project_id}/messages:send"
-    answer = google.post(url, json={"message": push}, timeout=15)
-    answer.raise_for_status()
-
-
-send(["+15555550100", "+15555550101"], "Tomorrow we open at 9", key="notice-12", reference="notice-12")
+# 3. The message of Firebase that takes it to the phone
+message = {
+    "fid": os.environ["OPENSMS_FID"],
+    "data": {
+        "request": json.dumps(request, ensure_ascii=False),
+        "apiKey": os.environ["OPENSMS_API_KEY"],
+        "idempotencyKey": "notice-12",
+    },
+    "android": {"priority": "high", "ttl": "3600s"},
+}
+url = f"https://fcm.googleapis.com/v1/projects/{account.project_id}/messages:send"
+answer = google.post(url, json={"message": message}, timeout=15)
+answer.raise_for_status()
 ```
 
 ### JavaScript (Node.js)
@@ -90,34 +131,39 @@ It needs Node.js 22 or later and `npm install google-auth-library`. Save it as `
 import { readFileSync } from "node:fs";
 import { JWT } from "google-auth-library";
 
+// 1. The permission of Google
 const account = JSON.parse(readFileSync("service-account.json", "utf8"));
 const google = new JWT({
   email: account.client_email,
   key: account.private_key,
   scopes: ["https://www.googleapis.com/auth/firebase.messaging"],
 });
+const { token } = await google.getAccessToken();
 
-async function send(to, message, key, options = {}) {
-  const push = {
-    fid: process.env.OPENSMS_FID,
-    data: {
-      request: JSON.stringify({ to, message, ...options }),
-      apiKey: process.env.OPENSMS_API_KEY,
-      idempotencyKey: key,
-    },
-    android: { priority: "high", ttl: "3600s" },
-  };
-  const { token } = await google.getAccessToken();
-  const answer = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ message: push }),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!answer.ok) throw new Error(`${answer.status}: ${await answer.text()}`);
-}
+// 2. What the phone has to send
+const request = {
+  to: ["+15555550100", "+15555550101"],
+  message: "Tomorrow we open at 9",
+  reference: "notice-12",
+};
 
-await send(["+15555550100", "+15555550101"], "Tomorrow we open at 9", "notice-12", { reference: "notice-12" });
+// 3. The message of Firebase that takes it to the phone
+const message = {
+  fid: process.env.OPENSMS_FID,
+  data: {
+    request: JSON.stringify(request),
+    apiKey: process.env.OPENSMS_API_KEY,
+    idempotencyKey: "notice-12",
+  },
+  android: { priority: "high", ttl: "3600s" },
+};
+const answer = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
+  method: "POST",
+  headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+  body: JSON.stringify({ message }),
+  signal: AbortSignal.timeout(15000),
+});
+if (!answer.ok) throw new Error(await answer.text());
 ```
 
 ### PHP
@@ -129,36 +175,37 @@ It needs PHP 8.1 or later and `composer require google/auth`.
 
 require 'vendor/autoload.php';
 
-use Google\Auth\Cache\MemoryCacheItemPool;
 use Google\Auth\Credentials\ServiceAccountCredentials;
-use Google\Auth\FetchAuthTokenCache;
-use Google\Auth\Middleware\AuthTokenMiddleware;
 use GuzzleHttp\Client;
-use GuzzleHttp\HandlerStack;
 
+// 1. The permission of Google
 $account = new ServiceAccountCredentials('https://www.googleapis.com/auth/firebase.messaging', 'service-account.json');
-$stack = HandlerStack::create();
-$stack->push(new AuthTokenMiddleware(new FetchAuthTokenCache($account, null, new MemoryCacheItemPool())));
-$google = new Client(['handler' => $stack, 'auth' => 'google_auth', 'timeout' => 15]);
+$token = $account->fetchAuthToken()['access_token'];
 
-function send(array $to, string $message, string $key, array $options = []): void
-{
-    global $account, $google;
+// 2. What the phone has to send
+$request = [
+    'to' => ['+15555550100', '+15555550101'],
+    'message' => 'Tomorrow we open at 9',
+    'reference' => 'notice-12',
+];
 
-    $push = [
-        'fid' => getenv('OPENSMS_FID'),
-        'data' => [
-            'request' => json_encode(['to' => $to, 'message' => $message] + $options, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            'apiKey' => getenv('OPENSMS_API_KEY'),
-            'idempotencyKey' => $key,
-        ],
-        'android' => ['priority' => 'high', 'ttl' => '3600s'],
-    ];
-    $url = "https://fcm.googleapis.com/v1/projects/{$account->getProjectId()}/messages:send";
-    $google->post($url, ['json' => ['message' => $push]]);
-}
-
-send(['+15555550100', '+15555550101'], 'Tomorrow we open at 9', 'notice-12', ['reference' => 'notice-12']);
+// 3. The message of Firebase that takes it to the phone
+$message = [
+    'fid' => getenv('OPENSMS_FID'),
+    'data' => [
+        'request' => json_encode($request, JSON_UNESCAPED_UNICODE),
+        'apiKey' => getenv('OPENSMS_API_KEY'),
+        'idempotencyKey' => 'notice-12',
+    ],
+    'android' => ['priority' => 'high', 'ttl' => '3600s'],
+];
+$url = "https://fcm.googleapis.com/v1/projects/{$account->getProjectId()}/messages:send";
+$client = new Client();
+$client->post($url, [
+    'headers' => ['Authorization' => "Bearer $token"],
+    'json' => ['message' => $message],
+    'timeout' => 15,
+]);
 ```
 
 ### C# (.NET)
@@ -172,36 +219,38 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using Google.Apis.Auth.OAuth2;
 
+// 1. The permission of Google
 var account = CredentialFactory.FromFile<ServiceAccountCredential>("service-account.json");
 ITokenAccess google = account.ToGoogleCredential().CreateScoped("https://www.googleapis.com/auth/firebase.messaging");
-using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+var token = await google.GetAccessTokenForRequestAsync();
 
-// Without it, the + of each number uses 6 bytes of the request instead of 1.
-var compact = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
-await Send(
-    new { to = new[] { "+15555550100", "+15555550101" }, message = "Tomorrow we open at 9", reference = "notice-12" },
-    key: "notice-12");
-
-async Task Send(object request, string key)
+// 2. What the phone has to send
+var request = new
 {
-    var push = new
+    to = new[] { "+15555550100", "+15555550101" },
+    message = "Tomorrow we open at 9",
+    reference = "notice-12",
+};
+
+// 3. The message of Firebase that takes it to the phone
+// Without this option, the + of each number uses 6 bytes instead of 1.
+var compact = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+var message = new
+{
+    fid = Environment.GetEnvironmentVariable("OPENSMS_FID"),
+    data = new
     {
-        fid = Environment.GetEnvironmentVariable("OPENSMS_FID"),
-        data = new
-        {
-            request = JsonSerializer.Serialize(request, compact),
-            apiKey = Environment.GetEnvironmentVariable("OPENSMS_API_KEY"),
-            idempotencyKey = key,
-        },
-        android = new { priority = "high", ttl = "3600s" },
-    };
-    var url = $"https://fcm.googleapis.com/v1/projects/{account.ProjectId}/messages:send";
-    using var call = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(new { message = push }) };
-    call.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await google.GetAccessTokenForRequestAsync());
-    using var answer = await http.SendAsync(call);
-    answer.EnsureSuccessStatusCode();
-}
+        request = JsonSerializer.Serialize(request, compact),
+        apiKey = Environment.GetEnvironmentVariable("OPENSMS_API_KEY"),
+        idempotencyKey = "notice-12",
+    },
+    android = new { priority = "high", ttl = "3600s" },
+};
+using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+var url = $"https://fcm.googleapis.com/v1/projects/{account.ProjectId}/messages:send";
+using var answer = await http.PostAsJsonAsync(url, new { message });
+answer.EnsureSuccessStatusCode();
 ```
 
 ### Go
@@ -215,8 +264,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"os"
@@ -226,64 +273,50 @@ import (
 	"golang.org/x/oauth2/google"
 )
 
-type Request struct {
-	To        []string `json:"to"`
-	Message   string   `json:"message"`
-	Reference string   `json:"reference,omitempty"`
-}
-
-func send(client *http.Client, project string, request Request, key string) error {
-	text, err := json.Marshal(request)
+func check(err error) {
 	if err != nil {
-		return err
+		log.Fatal(err)
 	}
-	push := map[string]any{
-		"fid": os.Getenv("OPENSMS_FID"),
-		"data": map[string]string{
-			"request":        string(text),
-			"apiKey":         os.Getenv("OPENSMS_API_KEY"),
-			"idempotencyKey": key,
-		},
-		"android": map[string]string{"priority": "high", "ttl": "3600s"},
-	}
-	body, err := json.Marshal(map[string]any{"message": push})
-	if err != nil {
-		return err
-	}
-	url := fmt.Sprintf("https://fcm.googleapis.com/v1/projects/%s/messages:send", project)
-	answer, err := client.Post(url, "application/json", bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	defer answer.Body.Close()
-	if answer.StatusCode != http.StatusOK {
-		reason, _ := io.ReadAll(answer.Body)
-		return fmt.Errorf("%s: %s", answer.Status, reason)
-	}
-	return nil
 }
 
 func main() {
+	// 1. The permission of Google
 	file, err := os.ReadFile("service-account.json")
-	if err != nil {
-		log.Fatal(err)
-	}
+	check(err)
 	ctx := context.Background()
 	scope := "https://www.googleapis.com/auth/firebase.messaging"
 	account, err := google.CredentialsFromJSONWithType(ctx, file, google.ServiceAccount, scope)
-	if err != nil {
-		log.Fatal(err)
-	}
+	check(err)
 	client := oauth2.NewClient(ctx, account.TokenSource)
 	client.Timeout = 15 * time.Second
 
-	request := Request{
-		To:        []string{"+15555550100", "+15555550101"},
-		Message:   "Tomorrow we open at 9",
-		Reference: "notice-12",
-	}
-	if err := send(client, account.ProjectID, request, "notice-12"); err != nil {
-		log.Fatal(err)
+	// 2. What the phone has to send
+	request, err := json.Marshal(map[string]any{
+		"to":        []string{"+15555550100", "+15555550101"},
+		"message":   "Tomorrow we open at 9",
+		"reference": "notice-12",
+	})
+	check(err)
+
+	// 3. The message of Firebase that takes it to the phone
+	body, err := json.Marshal(map[string]any{
+		"message": map[string]any{
+			"fid": os.Getenv("OPENSMS_FID"),
+			"data": map[string]string{
+				"request":        string(request),
+				"apiKey":         os.Getenv("OPENSMS_API_KEY"),
+				"idempotencyKey": "notice-12",
+			},
+			"android": map[string]string{"priority": "high", "ttl": "3600s"},
+		},
+	})
+	check(err)
+	url := "https://fcm.googleapis.com/v1/projects/" + account.ProjectID + "/messages:send"
+	answer, err := client.Post(url, "application/json", bytes.NewReader(body))
+	check(err)
+	defer answer.Body.Close()
+	if answer.StatusCode != http.StatusOK {
+		log.Fatal(answer.Status)
 	}
 }
 ```
@@ -302,87 +335,44 @@ cargo add tokio --features full
 use std::{env, error::Error, time::Duration};
 
 use gcp_auth::{CustomServiceAccount, TokenProvider};
-use reqwest::Client;
-use serde_json::{json, Value};
-
-const SCOPE: &str = "https://www.googleapis.com/auth/firebase.messaging";
-
-async fn send(
-    account: &CustomServiceAccount,
-    http: &Client,
-    request: Value,
-    key: &str,
-) -> Result<(), Box<dyn Error>> {
-    let project = account.project_id().ok_or("The file has no project_id")?;
-    let token = account.token(&[SCOPE]).await?;
-    let push = json!({
-        "fid": env::var("OPENSMS_FID")?,
-        "data": {
-            "request": request.to_string(),
-            "apiKey": env::var("OPENSMS_API_KEY")?,
-            "idempotencyKey": key,
-        },
-        "android": { "priority": "high", "ttl": "3600s" },
-    });
-    http.post(format!("https://fcm.googleapis.com/v1/projects/{project}/messages:send"))
-        .bearer_auth(token.as_str())
-        .json(&json!({ "message": push }))
-        .send()
-        .await?
-        .error_for_status()?;
-    Ok(())
-}
+use serde_json::json;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
+    // 1. The permission of Google
     let account = CustomServiceAccount::from_file("service-account.json")?;
-    let http = Client::builder().timeout(Duration::from_secs(15)).build()?;
+    let scope = "https://www.googleapis.com/auth/firebase.messaging";
+    let token = account.token(&[scope]).await?;
+
+    // 2. What the phone has to send
     let request = json!({
         "to": ["+15555550100", "+15555550101"],
         "message": "Tomorrow we open at 9",
         "reference": "notice-12",
     });
-    send(&account, &http, request, "notice-12").await
+
+    // 3. The message of Firebase that takes it to the phone
+    let message = json!({
+        "fid": env::var("OPENSMS_FID")?,
+        "data": {
+            "request": request.to_string(),
+            "apiKey": env::var("OPENSMS_API_KEY")?,
+            "idempotencyKey": "notice-12",
+        },
+        "android": { "priority": "high", "ttl": "3600s" },
+    });
+    let project = account.project_id().ok_or("The file has no project_id")?;
+    let url = format!("https://fcm.googleapis.com/v1/projects/{project}/messages:send");
+    reqwest::Client::new()
+        .post(url)
+        .bearer_auth(token.as_str())
+        .timeout(Duration::from_secs(15))
+        .json(&json!({ "message": message }))
+        .send()
+        .await?
+        .error_for_status()?;
+    Ok(())
 }
-```
-
-### curl
-
-`curl` cannot sign the request for the permission of Google, so this Bash script also needs `openssl` and [`jq`](https://jqlang.org). The keys, the numbers and the text never go in the arguments of a command, because the other users of the computer could see them there.
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-account=service-account.json
-base64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
-
-# Asks Google for a permission, which works for one hour.
-claims=$(jq -c '{iss: .client_email, scope: "https://www.googleapis.com/auth/firebase.messaging",
-  aud: .token_uri, iat: (now | floor), exp: ((now | floor) + 3600)}' "$account")
-unsigned=$(printf '{"alg":"RS256","typ":"JWT"}' | base64url).$(printf '%s' "$claims" | base64url)
-signature=$(printf '%s' "$unsigned" | openssl dgst -sha256 -sign <(jq -r .private_key "$account") | base64url)
-token=$(printf 'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=%s.%s' "$unsigned" "$signature" |
-  curl --silent --show-error --fail --max-time 15 --data @- "$(jq -r .token_uri "$account")" |
-  jq -r .access_token)
-
-send() {
-  to=$1 message=$2 key=$3 jq -n '{message: {
-    fid: env.OPENSMS_FID,
-    data: {
-      request: ({to: (env.to | fromjson), message: env.message, reference: env.key} | tojson),
-      apiKey: env.OPENSMS_API_KEY,
-      idempotencyKey: env.key
-    },
-    android: {priority: "high", ttl: "3600s"}
-  }}' |
-    curl --silent --show-error --fail-with-body --max-time 15 --data @- \
-      --header 'Content-Type: application/json' \
-      --config <(printf 'header = "Authorization: Bearer %s"\n' "$token") \
-      "https://fcm.googleapis.com/v1/projects/$(jq -r .project_id "$account")/messages:send"
-}
-
-send '["+15555550100", "+15555550101"]' 'Tomorrow we open at 9' notice-12
 ```
 
 If you already use the libraries of Firebase, [they can send it too](https://firebase.google.com/docs/cloud-messaging/send/admin-sdk).
