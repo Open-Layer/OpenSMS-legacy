@@ -51,7 +51,7 @@ export const en = {
       { code: 'SENT', detail: 'The mobile network accepted it.' },
       { code: 'DELIVERED', detail: 'The other phone has it, if the carrier reports it.' },
     ],
-    screen: 'Panel of the API in OpenSMS, with the totals of the messages, the SIM and the activity',
+    screen: 'The API in OpenSMS: its address, how many messages it sent, and the activity',
     points: [
       { name: 'Many people, one request', detail: 'The phone sends the messages one by one, with a pause that you choose.' },
       { name: 'Send it later', detail: 'Schedule the messages up to a year ahead, and cancel them until they are sent.' },

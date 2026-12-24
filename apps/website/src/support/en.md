@@ -27,4 +27,4 @@ The [API guide](https://github.com/Open-Layer/OpenSMS/blob/main/docs/api-guide.m
 
 ## The API stops by itself
 
-Some phones stop the apps that you are not using. In the settings of the API, open the battery saver: OpenSMS explains there what to change on your phone.
+Some phones stop the apps that you are not using. In OpenSMS, open **Settings > Connection > Battery saver**. It explains what to change on your phone.

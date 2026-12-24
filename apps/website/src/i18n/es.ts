@@ -53,7 +53,7 @@ export const es: Texts = {
       { code: 'SENT', detail: 'La red móvil lo aceptó.' },
       { code: 'DELIVERED', detail: 'El otro teléfono lo tiene, si la operadora lo informa.' },
     ],
-    screen: 'Panel de la API en OpenSMS, con los totales de los mensajes, la SIM y la actividad',
+    screen: 'La API en OpenSMS: su dirección, cuántos mensajes envió y la actividad',
     points: [
       { name: 'Muchas personas, una solicitud', detail: 'El teléfono envía los mensajes uno por uno, con la pausa que elijas.' },
       { name: 'Envíalo después', detail: 'Programa los mensajes hasta con un año de anticipación, y cancélalos mientras no se envíen.' },
