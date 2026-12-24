@@ -27,4 +27,4 @@ La [guía de la API](https://github.com/Open-Layer/OpenSMS/blob/main/docs/api-gu
 
 ## La API se detiene sola
 
-Algunos teléfonos detienen las apps que no estás usando. En los ajustes de la API, abre el ahorro de batería: OpenSMS explica ahí qué cambiar en tu teléfono.
+Algunos teléfonos detienen las apps que no estás usando. En OpenSMS, abre **Ajustes > Conexión > Ahorro de batería**. Ahí se explica qué cambiar en tu teléfono.
