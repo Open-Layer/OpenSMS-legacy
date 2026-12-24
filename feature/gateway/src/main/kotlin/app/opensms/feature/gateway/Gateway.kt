@@ -61,6 +61,9 @@ internal class Gateway
         /** Whether it has to be running. */
         suspend fun wanted(): Boolean = settings.read().enabled && access.allowed
 
+        /** Whether the user turned it on, even if it cannot run now. */
+        suspend fun isOn(): Boolean = settings.read().enabled
+
         /** It needs a key. */
         suspend fun turnOn() {
             check(keys.exist()) { "There are no keys" }

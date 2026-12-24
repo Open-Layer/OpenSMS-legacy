@@ -24,12 +24,15 @@ through a REST API on the local network.
 - Message history through the API, disabled by default.
 - Bulk and scheduled sending through the API.
 - Webhook notifications.
+- Requests to send through a Firebase project of each
+  user, disabled by default.
 
 Out of scope for v1: relay or cloud server, multiple
 phones, backup and restore.
 
-See docs/adr/0001-product-scope-v1.md, and the ADR 0020
-and 0024 for the bulk and scheduled sending.
+See docs/adr/0001-product-scope-v1.md, the ADR 0020 and
+0024 for the bulk and scheduled sending, and the ADR 0027
+for Firebase.
 
 ## Project-Specific Requirements
 

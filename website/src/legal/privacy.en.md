@@ -10,7 +10,7 @@ Your data leaves the phone only when you send a message, or when you decide to c
 | Your contacts | To show names instead of numbers, and to choose who to write to. It is optional. |
 | The SIM cards and their status | To choose which one sends each message, and to know if it can send. |
 | Notifications | To tell you that a message arrived. It is optional. |
-| The network | Only for the API and its webhooks, if you turn them on. |
+| The network | Only for the API, its webhooks and Firebase, if you turn them on. |
 
 OpenSMS does not use your location, your files, your camera or your microphone.
 
@@ -38,6 +38,8 @@ Other apps that you allow to read your SMS can also read the messages of the mes
 
 The API works in your local network and does not encrypt what it sends. Someone else on the same network could read it. Use it only on a network that you trust, or through a VPN.
 
+**If you turn on Firebase.** It is off by default. Your systems can send the requests through the internet, with a Firebase project of your own. Google takes them to the phone, and can read the phone numbers, the texts and the API key. It also receives an identifier of this installation of the app. When you turn it off, the phone stops receiving them.
+
 **If you add a webhook.** OpenSMS sends to that address the phone number and the status of the messages of the API, and the reference that your system wrote. It never sends the text.
 
 You choose those systems and those addresses. What they do with the data depends on who manages them.
@@ -47,7 +49,7 @@ We do not sell your data or share it with anyone.
 ## What you can do
 
 - Remove the permission of the contacts or of the notifications, in the settings of Android.
-- Turn off the API, revoke its keys, and delete the webhooks.
+- Turn off the API or Firebase, revoke the keys, and delete the webhooks.
 - Choose for how many days OpenSMS keeps the activity of the API.
 - Delete messages and conversations.
 - Choose another messaging app, or uninstall OpenSMS.

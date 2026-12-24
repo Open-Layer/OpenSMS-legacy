@@ -67,13 +67,13 @@ export const es: Texts = {
   limits: {
     title: 'Antes de usarla',
     points: [
-      { name: 'La API no cifra', detail: 'Otra persona en la misma red podría leer los mensajes y la clave de API. Úsala solo en una red de confianza, o por una VPN.' },
+      { name: 'La API no cifra', detail: 'Otra persona en la misma red podría leer los mensajes y la clave de API. Úsala solo en una red de confianza, o por una VPN. Si activas Firebase para enviar desde internet, Google también puede leerlos.' },
       { name: 'Paga tu plan móvil', detail: 'Cada SMS tiene el precio de tu plan. Las operadoras pueden bloquear una línea que envía el mismo texto a muchas personas.' },
       { name: 'No hay chats RCS', detail: 'Android no los ofrece a otras apps. Si los usas ahora, desactívalos antes de cambiar.' },
       { name: 'Faltan algunas partes', detail: 'Los MMS, las conversaciones de grupo, el bloqueo de números y recibir las respuestas por webhooks todavía no existen.' },
     ],
   },
-  privacyLine: 'OpenSMS no tiene cuentas, telemetría ni servidores propios. Tus mensajes van de tu teléfono a tu operadora.',
+  privacyLine: 'OpenSMS no tiene cuentas, telemetría ni servidores propios. Tus mensajes van de tu teléfono a tu operadora. Las solicitudes de tus sistemas pasan por Google solo si activas Firebase.',
   footer: {
     label: 'Proyecto',
     license: 'Software de Grupo EFE, S.A., con la licencia Apache 2.0.',

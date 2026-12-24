@@ -22,7 +22,8 @@ info:
 
     Instead of asking, your system can also receive an event each time that a message changes: see `webhooks`.
 
-    [api-guide.md](api-guide.md) explains how to use it step by step.
+    [api-guide.md](api-guide.md) explains how to use it step by step. [firebase-guide.md](firebase-guide.md) explains
+    how to send the same body of `POST /v1/messages` from the internet, through Firebase.
 servers:
   - url: http://{address}:{port}
     description: The phone

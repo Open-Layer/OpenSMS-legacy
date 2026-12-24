@@ -20,9 +20,12 @@ internal suspend fun ApplicationCall.receiveObject(): JsonObject {
     if (!hasJson()) {
         throw Problem(HttpStatusCode.UnsupportedMediaType, "unsupported_media_type", "Send application/json")
     }
-    return parse(receiveLimited()) as? JsonObject
-        ?: throw Problem(HttpStatusCode.BadRequest, "invalid_json", "The body is not a JSON object")
+    return parseObject(receiveLimited())
 }
+
+internal fun parseObject(bytes: ByteArray): JsonObject =
+    parse(bytes) as? JsonObject
+        ?: throw Problem(HttpStatusCode.BadRequest, "invalid_json", "The body is not a JSON object")
 
 private fun ApplicationCall.hasJson(): Boolean =
     try {

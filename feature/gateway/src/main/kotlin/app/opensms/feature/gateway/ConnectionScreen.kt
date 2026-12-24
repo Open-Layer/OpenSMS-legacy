@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 /** Where the API is, and what keeps it there. */
 @Composable
 fun ConnectionScreen(
+    onFirebase: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -30,7 +31,14 @@ fun ConnectionScreen(
     val status by viewModel.status.collectAsStateWithLifecycle()
     val options by viewModel.options.collectAsStateWithLifecycle()
     var changingPort by rememberSaveable { mutableStateOf(false) }
-    ConnectionLayout(status, options, viewModel, onPort = { changingPort = true }, onBack, modifier)
+    ConnectionLayout(
+        status = status,
+        options = options,
+        actions = viewModel,
+        onPort = { changingPort = true },
+        onBack = onBack,
+        modifier = modifier,
+    ) { FirebaseOption(onFirebase) }
     if (changingPort) {
         NumberDialog(
             title = stringResource(R.string.gateway_port),
@@ -42,7 +50,10 @@ fun ConnectionScreen(
     }
 }
 
-/** @param options `null` while they load. */
+/**
+ * @param options `null` while they load.
+ * @param internet the rows about the requests that come from outside the network.
+ */
 @Composable
 private fun ConnectionLayout(
     status: GatewayStatus,
@@ -51,6 +62,7 @@ private fun ConnectionLayout(
     onPort: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    internet: @Composable () -> Unit = {},
 ) {
     Page(stringResource(R.string.gateway_connection), onBack, modifier) { padding ->
         PageColumn(padding) {
@@ -77,6 +89,7 @@ private fun ConnectionLayout(
                     icon = R.drawable.ic_gateway_lock,
                 )
             }
+            Group(stringResource(R.string.gateway_internet)) { internet() }
             Group(stringResource(R.string.gateway_keep)) {
                 SwitchOption(
                     title = stringResource(R.string.gateway_boot),

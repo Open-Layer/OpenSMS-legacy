@@ -48,7 +48,7 @@ Link related ADRs when applicable.
 | [0002](0002-license-and-reference-policy.md) | License and policy for GPL references | Accepted |
 | [0003](0003-android-technology-stack.md) | Android technology stack | Accepted |
 | [0004](0004-application-architecture.md) | Application architecture and module boundaries | Accepted |
-| [0005](0005-connectivity-model.md) | Connectivity model | Accepted |
+| [0005](0005-connectivity-model.md) | Connectivity model | Accepted, partly superseded by 0027 |
 | [0006](0006-api-authentication-and-transport.md) | API authentication and transport security | Accepted, partly superseded by 0022 |
 | [0007](0007-rest-api-contract-v1.md) | REST API contract (v1) | Accepted, partly superseded by 0020 |
 | [0008](0008-outbound-queue-and-delivery-status.md) | Outbound queue, retries, idempotency and delivery status | Accepted, partly superseded by 0020 |
@@ -70,3 +70,4 @@ Link related ADRs when applicable.
 | [0024](0024-scheduled-sending.md) | Scheduled sending | Accepted |
 | [0025](0025-website.md) | Website of the project | Accepted |
 | [0026](0026-navigation-and-settings.md) | Main screens and settings of the app | Accepted |
+| [0027](0027-firebase-requests.md) | Requests through Firebase | Accepted |

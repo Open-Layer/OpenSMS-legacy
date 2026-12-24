@@ -18,6 +18,7 @@ import app.opensms.feature.gateway.DashboardLinks
 import app.opensms.feature.gateway.DashboardScreen
 import app.opensms.feature.gateway.DeliveriesScreen
 import app.opensms.feature.gateway.EventsScreen
+import app.opensms.feature.gateway.FirebaseScreen
 import app.opensms.feature.gateway.GatewayGroup
 import app.opensms.feature.gateway.GatewayLinks
 import app.opensms.feature.gateway.MessageGroup
@@ -128,7 +129,10 @@ private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) 
     entry<Gateway> {
         DashboardScreen(dashboardLinks(backStack), bar = { MainBar(Gateway, backStack::switchTo) })
     }
-    entry<GatewayConnection> { ConnectionScreen(onBack = backStack::close) }
+    entry<GatewayConnection> {
+        ConnectionScreen(onFirebase = { backStack.open(GatewayFirebase) }, onBack = backStack::close)
+    }
+    entry<GatewayFirebase> { FirebaseScreen(onBack = backStack::close) }
     entry<GatewayAccess> { AccessScreen(onLog = { backStack.open(SecurityLog) }, onBack = backStack::close) }
     entry<GatewaySending> { SendingScreen(onBack = backStack::close) }
     entry<SecurityLog> { SecurityLogScreen(onBack = backStack::close) }

@@ -38,4 +38,4 @@ The HTTP server library is a separate decision, [ADR 0015](0015-http-server-libr
 
 ## Supersedes / Superseded by
 
-None.
+[ADR 0027](0027-firebase-requests.md) also accepts requests from the internet, through a project of the user in Firebase. What this document says about the API in the local network still applies.

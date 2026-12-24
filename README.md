@@ -8,7 +8,7 @@ Open-source messaging app for Android that also works as an SMS and MMS gateway 
 
 - **Messaging app:** SMS, MMS and group conversations, dual SIM, search, number blocking and quick replies. It replaces the default messaging app.
 - **Optional gateway:** a REST API that runs on the phone, so your own systems can send messages and find out what happens to each one, by asking or through webhooks. It is disabled by default.
-- **No servers in between:** no accounts, no telemetry and no relay server.
+- **No servers of ours:** no accounts, no telemetry and no relay server. To send from the internet, you can use a project of your own in Firebase, which is off by default.
 
 ## Use the API
 
@@ -24,9 +24,12 @@ curl http://192.168.1.20:8080/v1/messages \
 
 [docs/api-guide.md](docs/api-guide.md) explains how to use it step by step: many people in one request, the status of the messages, how to cancel and retry them, and the errors. `to` can also be a list of numbers. [docs/openapi.yaml](docs/openapi.yaml) describes every request and answer.
 
+[docs/firebase-guide.md](docs/firebase-guide.md) explains how to send from outside your network, without a server.
+
 ## Know before you use it
 
 - The API uses HTTP with API keys and does not encrypt traffic. Enable it only on a trusted network or through a VPN.
+- With Firebase, Google can read the numbers, the texts and the API key of your requests.
 - RCS chats are not available, because Android does not offer them to other apps.
 - Messages are sent through your mobile plan, with its prices and conditions. Carriers can block a line that sends the same text to many people.
 
@@ -65,3 +68,5 @@ This project is not related to [daslearning-org/OpenSMS](https://github.com/dasl
 ## License
 
 [Apache-2.0](LICENSE)
+
+The app includes the libraries of Google Play services that Firebase needs. They are proprietary, with the [Android Software Development Kit License](https://developer.android.com/studio/terms).

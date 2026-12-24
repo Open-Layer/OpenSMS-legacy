@@ -40,4 +40,4 @@ Apache-2.0 source code from other projects may be adapted. Its original headers 
 
 ## Supersedes / Superseded by
 
-None.
+[ADR 0027](0027-firebase-requests.md) adds one exception to the dependencies: the proprietary libraries of Google Play services that Firebase needs.

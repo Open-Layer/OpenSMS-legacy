@@ -22,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -43,6 +44,9 @@ internal class GatewayService : Service() {
     @Inject
     lateinit var webhooks: WebhookSender
 
+    @Inject
+    lateinit var firebase: FirebaseLink
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val notifications by lazy { GatewayNotifications(this) }
     private var job: Job? = null
@@ -55,7 +59,7 @@ internal class GatewayService : Service() {
         startId: Int,
     ): Int {
         // Android requires the notification even if the service stops immediately.
-        val shown = show(notifications.create(gateway.status.value))
+        val shown = show(notifications.create(gateway.status.value, firebase.status.value))
         when {
             !shown -> stopSelf()
 
@@ -72,7 +76,7 @@ internal class GatewayService : Service() {
             if (gateway.wanted()) {
                 val others =
                     listOf(
-                        launch { gateway.status.collect { notifications.update(it) } },
+                        launch { combine(gateway.status, firebase.status, ::Pair).collect(notifications::update) },
                         launch { paused().collect(notifications::showPaused) },
                         // Also without a network, because the messages were already accepted.
                         launch(Dispatchers.Default) { messages.serve() },
