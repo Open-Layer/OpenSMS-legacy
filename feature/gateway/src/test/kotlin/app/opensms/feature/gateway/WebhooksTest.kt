@@ -1,6 +1,7 @@
 package app.opensms.feature.gateway
 
 import android.app.Application
+import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import app.opensms.core.data.WebhookRecord
 import app.opensms.core.data.chosen
@@ -68,16 +69,18 @@ class WebhooksTest {
 
     @Test
     fun `the signature is the one of Standard Webhooks`() {
-        // The example of its libraries.
+        val key = ByteArray(32) { it.toByte() }
+
         val signature =
             sign(
-                secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
-                eventId = "msg_p5jXN8AQM9LWM0D4loKWxJek",
+                secret = "whsec_" + Base64.encodeToString(key, Base64.NO_WRAP),
+                eventId = "evt_1",
                 time = 1_614_265_330,
-                body = """{"test": 2432232314}""",
+                body = """{"text":"ñ €"}""",
             )
 
-        assertEquals("v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=", signature)
+        // Calculated with Python, with code that also gives the signature of the example of Standard Webhooks.
+        assertEquals("v1,bobIdWmWydY6VXd8RltAmBiohMHL62ckHeo9uBPVXC0=", signature)
     }
 
     @Test
