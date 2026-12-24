@@ -52,7 +52,7 @@ Link related ADRs when applicable.
 | [0006](0006-api-authentication-and-transport.md) | API authentication and transport security | Accepted, partly superseded by 0022 |
 | [0007](0007-rest-api-contract-v1.md) | REST API contract (v1) | Accepted, partly superseded by 0020 |
 | [0008](0008-outbound-queue-and-delivery-status.md) | Outbound queue, retries, idempotency and delivery status | Accepted, partly superseded by 0020 |
-| [0009](0009-webhooks.md) | Webhooks for delivery status and incoming messages | Accepted |
+| [0009](0009-webhooks.md) | Webhooks for delivery status and incoming messages | Accepted, partly superseded by 0023 |
 | [0010](0010-persistence-and-data-protection.md) | Persistence and data protection | Accepted, partly superseded by 0020 and 0022 |
 | [0011](0011-default-sms-role-and-mms.md) | Default messaging role and MMS implementation | Accepted |
 | [0012](0012-abuse-prevention-and-rate-limiting.md) | Abuse prevention and rate limiting | Accepted, partly superseded by 0019 |
@@ -66,3 +66,4 @@ Link related ADRs when applicable.
 | [0020](0020-operations-and-bulk-sending.md) | Operations and bulk sending | Accepted |
 | [0021](0021-sim-selection.md) | SIM selection | Accepted |
 | [0022](0022-api-keys-and-retention.md) | API keys, request limit and retention | Accepted |
+| [0023](0023-webhooks-of-the-messages.md) | Webhooks of the messages | Accepted |

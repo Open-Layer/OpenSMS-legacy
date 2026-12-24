@@ -44,6 +44,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - New statuses, such as `UNDELIVERED` when the network says that a message will not arrive.
 - Security log on the phone: changes in the API, its keys and its permissions, and blocked addresses.
 - Limit of 300 requests to the API in one minute for each address. It does not limit the SMS.
+- Webhooks: the phone tells other systems what happens to each message, with a signature, and tries again for 24 hours. `callbackUrl` chooses the address in each request, among the ones that the user added on the phone.
+- Log of the notices that each system received in the last 7 days.
 - The user chooses for how many days the phone keeps the activity of the API, 30 by default.
 
 ### Changed

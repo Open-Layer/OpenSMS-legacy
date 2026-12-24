@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.opensms.core.data.FakeMessageStore
 import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageAddress
+import app.opensms.core.model.WebhookEvent
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -174,6 +175,15 @@ class ContractTest {
         }
         assertProblem(422, "invalid_slot", send("""{"to":"+15555550101","message":"Hello","slot":"1"}"""))
         assertProblem(422, "invalid_reference", send("""{"to":"+15555550101","message":"Hello","reference":""}"""))
+        listOf("\"\"", "1", "\"example.com\"", "\"https://example.com/../a\"").forEach {
+            val body = """{"to":"+15555550101","message":"Hello","callbackUrl":$it}"""
+            assertProblem(422, "invalid_callback", send(body))
+        }
+        val callback = """{"to":"+15555550101","message":"Hello","callbackUrl":"https://example.com/sms?order=1"}"""
+        assertProblem(422, "callback_not_allowed", send(callback))
+        val draft = WebhookDraft("https://example.com/sms", WebhookEvent.entries.toSet(), always = false)
+        runBlocking { gateway.webhooks.create(draft) }
+        assertEquals(202, send(callback).status)
         assertProblem(422, "sim_not_available", send("""{"to":"+15555550101","message":"Hello","slot":2}"""))
         useSecondSim(false)
         assertProblem(422, "sim_disabled", send("""{"to":"+15555550101","message":"Hello","slot":1}"""))

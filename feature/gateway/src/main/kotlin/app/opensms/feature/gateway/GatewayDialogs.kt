@@ -142,24 +142,51 @@ internal fun ConfirmDialog(
     )
 }
 
-/** The only time that the key is visible. A touch outside does not close it. */
 @Composable
 internal fun NewKeyDialog(
     key: String,
     onDone: () -> Unit,
+) = SecretDialog(
+    title = stringResource(R.string.gateway_key_new),
+    detail = stringResource(R.string.gateway_key_new_detail),
+    label = stringResource(R.string.gateway_key),
+    value = key,
+    onDone = onDone,
+)
+
+/** What a system needs to know that OpenSMS sent an event. */
+@Composable
+internal fun NewSecretDialog(
+    secret: String,
+    onDone: () -> Unit,
+) = SecretDialog(
+    title = stringResource(R.string.gateway_secret_copy),
+    detail = stringResource(R.string.gateway_secret_copy_detail),
+    label = stringResource(R.string.gateway_secret),
+    value = secret,
+    onDone = onDone,
+)
+
+/** The only time that the value is visible. A touch outside does not close it. */
+@Composable
+private fun SecretDialog(
+    title: String,
+    detail: String,
+    label: String,
+    value: String,
+    onDone: () -> Unit,
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val label = stringResource(R.string.gateway_key)
     AlertDialog(
         onDismissRequest = {},
-        title = { Text(stringResource(R.string.gateway_key_new)) },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.gateway_key_new_detail))
+                Text(detail)
                 SelectionContainer {
                     Text(
-                        text = key,
+                        text = value,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodyLarge,
@@ -169,7 +196,7 @@ internal fun NewKeyDialog(
         },
         confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.gateway_done)) } },
         dismissButton = {
-            TextButton(onClick = { scope.launch { clipboard.copy(label, key, secret = true) } }) {
+            TextButton(onClick = { scope.launch { clipboard.copy(label, value, secret = true) } }) {
                 Text(stringResource(R.string.gateway_copy))
             }
         },

@@ -159,10 +159,12 @@ internal interface OperationDao {
     @Query("UPDATE operations SET keyHash = NULL, contentHash = NULL WHERE keyHash IS NOT NULL AND createdAt <= :time")
     suspend fun forgetKeys(time: Long)
 
-    /** The ones that did not finish stay. */
+    /** The ones that did not finish stay, and also the ones that a webhook does not know yet. */
     @Query(
         "DELETE FROM operations WHERE createdAt <= :time AND NOT EXISTS (SELECT 1 FROM messages " +
-            "WHERE operationId = operations.id AND status IN ('SCHEDULED', 'QUEUED', 'PROCESSING', 'SUBMITTED'))",
+            "WHERE operationId = operations.id AND status IN ('SCHEDULED', 'QUEUED', 'PROCESSING', 'SUBMITTED')) " +
+            "AND NOT EXISTS (SELECT 1 FROM webhook_deliveries " +
+            "WHERE operationId = operations.id AND nextAttemptAt IS NOT NULL)",
     )
     suspend fun deleteOperations(time: Long)
 

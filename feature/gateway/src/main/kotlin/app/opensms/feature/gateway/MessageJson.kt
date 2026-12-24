@@ -2,11 +2,13 @@ package app.opensms.feature.gateway
 
 import app.opensms.core.data.ApiMessage
 import app.opensms.core.data.Operation
+import app.opensms.core.data.PendingDelivery
 import app.opensms.core.messaging.ConversationMessage
 import app.opensms.core.model.Conversation
 import app.opensms.core.model.FailureReason
 import app.opensms.core.model.MessageStats
 import app.opensms.core.model.MessageStatus
+import app.opensms.core.model.WebhookEvent
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
@@ -65,6 +67,31 @@ internal fun ApiMessage.toShortJson() =
         put("to", record.number)
         put("slot", slot)
         put("status", record.status.name)
+    }
+
+/**
+ * What a webhook receives.
+ *
+ * @param operation as it is now, which can be newer than the event.
+ */
+internal fun PendingDelivery.toJson(operation: Operation?) =
+    buildJsonObject {
+        put("event", record.event.code)
+        put("eventId", record.eventId)
+        put("operationId", record.operationId)
+        if (record.event == WebhookEvent.COMPLETED) {
+            val stats = operation?.stats ?: MessageStats(emptyMap())
+            put("status", stats.toStatus().name)
+            put("stats", stats.toJson())
+        } else {
+            put("messageId", messageId)
+            put("to", number)
+            put("slot", slot)
+            put("status", status?.name)
+            put("errorCode", failure?.code())
+        }
+        put("reference", reference)
+        put("timestamp", record.createdAt.toText())
     }
 
 /** The SIM that sent it, or the one that has to send it. */

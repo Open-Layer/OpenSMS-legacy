@@ -62,6 +62,33 @@ internal class LocalNetworks
                 awaitClose { connectivity.unregisterNetworkCallback(callback) }
             }.conflate().distinctUntilChanged()
 
+        /**
+         * Finds how to reach an address that is not in the internet.
+         *
+         * @param vpn whether to also look for it in the VPNs.
+         * @return `null` if there is no way without the mobile network, which is not private.
+         */
+        @Suppress("DEPRECATION") // The alternative is to listen to all the networks all the time.
+        fun towards(
+            address: InetAddress,
+            vpn: Boolean,
+        ): Network? {
+            val connectivity = context.getSystemService(ConnectivityManager::class.java)
+            val networks =
+                connectivity.allNetworks.filter { network ->
+                    val capabilities = connectivity.getNetworkCapabilities(network)
+                    val types = listOfNotNull(TRANSPORT_WIFI, TRANSPORT_ETHERNET, TRANSPORT_VPN.takeIf { vpn })
+                    capabilities != null && types.any(capabilities::hasTransport)
+                }
+            // One can be connected directly to it. If not, a router can know the way.
+            val direct =
+                networks.find { network ->
+                    val routes = connectivity.getLinkProperties(network)?.routes.orEmpty()
+                    routes.any { !it.isDefaultRoute && it.matches(address) }
+                }
+            return direct ?: networks.firstOrNull()
+        }
+
         private fun request(vpn: Boolean): NetworkRequest =
             NetworkRequest
                 .Builder()

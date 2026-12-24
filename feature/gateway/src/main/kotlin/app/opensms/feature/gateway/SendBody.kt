@@ -1,6 +1,8 @@
 package app.opensms.feature.gateway
 
+import app.opensms.core.data.WebAddress
 import app.opensms.core.messaging.ApiClient
+import app.opensms.core.messaging.SendOptions
 import app.opensms.core.messaging.SendRequest
 import app.opensms.core.messaging.SendResult
 import io.ktor.http.HttpStatusCode
@@ -27,8 +29,7 @@ internal suspend fun ApplicationCall.receiveRequest(): SendRequest {
     return SendRequest(
         recipients = body.recipients(),
         text = body.message(),
-        simSlot = body.slot(),
-        reference = body.reference(),
+        options = SendOptions(body.slot(), body.reference(), body.callbackUrl()),
         client = ApiClient(request.local.remoteAddress, apiKeyId),
         key = key,
     )
@@ -61,6 +62,13 @@ private fun JsonObject.reference(): String? =
             ?: throw invalid("invalid_reference", "\"reference\" must be a string of $MAX_REFERENCE characters at most")
     }
 
+/** Whether the user authorized it is checked later. */
+private fun JsonObject.callbackUrl(): String? =
+    optional("callbackUrl") {
+        it.text()?.takeIf { text -> WebAddress.parse(text) != null }
+            ?: throw invalid("invalid_callback", "\"callbackUrl\" must be a complete address of HTTP or HTTPS")
+    }
+
 /** With `null`, it is as if the client did not write it. */
 private fun <T> JsonObject.optional(
     name: String,
@@ -81,6 +89,10 @@ internal fun SendResult.Rejected.problem(): Problem =
 
         SendResult.Rejected.SIM_DISABLED -> {
             invalid("sim_disabled", "The user does not let the API use the SIM of this slot")
+        }
+
+        SendResult.Rejected.CALLBACK_NOT_ALLOWED -> {
+            invalid("callback_not_allowed", "The user has to add the address of \"callbackUrl\" to the webhooks first")
         }
 
         SendResult.Rejected.TOO_MANY_PARTS -> {
@@ -121,5 +133,5 @@ private const val IDEMPOTENCY_KEY = "Idempotency-Key"
 private const val NULL_CHARACTER = '\u0000'
 private const val MAX_NUMBER = 64
 private const val MAX_REFERENCE = 255
-private val FIELDS = setOf("to", "message", "slot", "reference")
+private val FIELDS = setOf("to", "message", "slot", "reference", "callbackUrl")
 private val KEY = Regex("[!-~]{1,255}")

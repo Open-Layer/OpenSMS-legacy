@@ -21,6 +21,7 @@ class Retention
         private val operations: OperationDao,
         private val keys: ApiKeyDao,
         private val audit: AuditDao,
+        private val deliveries: DeliveryDao,
     ) {
         /** For how many days OpenSMS keeps it. */
         val days: Flow<Int> =
@@ -42,7 +43,10 @@ class Retention
         }
 
         suspend fun deleteOld(now: Long) {
-            val limit = now - days.first() * DAY
+            val days = days.first()
+            val limit = now - days * DAY
+            // First, because an operation waits for its deliveries.
+            deliveries.deleteBefore(now - minOf(days, DELIVERY_DAYS) * DAY)
             operations.deleteOperations(limit)
             operations.deleteWrittenMessages(limit)
             // An operation says which key it used, so the key goes after it.
@@ -54,6 +58,9 @@ class Retention
             const val DEFAULT = 30
             val RANGE = 1..365
             private const val DAYS = "retention_days"
+
+            /** The log of the webhooks only helps to find recent problems. */
+            private const val DELIVERY_DAYS = 7
             private const val PERIOD = 3_600_000L
             private const val DAY = 24 * PERIOD
         }

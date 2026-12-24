@@ -20,6 +20,8 @@ info:
     To send without the risk of sending twice, use a different `Idempotency-Key` for each request, and repeat the
     request with the same key if there is no answer.
 
+    Instead of asking, your system can also receive an event each time that a message changes: see `webhooks`.
+
     [api-guide.md](api-guide.md) explains how to use it step by step.
 servers:
   - url: http://{address}:{port}
@@ -189,8 +191,9 @@ paths:
         "422":
           description: |
             The phone did not accept the request: `unknown_field`, `invalid_recipient`, `no_valid_recipient`,
-            `invalid_message`, `message_too_long`, `invalid_slot`, `invalid_reference`, `sim_not_available`,
-            `sim_disabled`, `emergency_number`, `destination_not_allowed` or `idempotency_key_reused`.
+            `invalid_message`, `message_too_long`, `invalid_slot`, `invalid_reference`, `invalid_callback`,
+            `callback_not_allowed`, `sim_not_available`, `sim_disabled`, `emergency_number`,
+            `destination_not_allowed` or `idempotency_key_reused`.
           content:
             application/problem+json:
               schema:
@@ -510,6 +513,51 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+webhooks:
+  message:
+    post:
+      summary: The status of a message changed
+      description: |
+        The phone sends it to the addresses that the user added on the phone, in Settings > Local network API >
+        API settings > Webhooks, and to the `callbackUrl` of each request. Only for the messages of the API.
+
+        - Answer with a status from `200` to `299` in less than 10 seconds. With any other answer, also a redirect,
+          the phone tries again for 24 hours, with longer and longer waits.
+        - An event can arrive more than once, always with the same `eventId`, and the events can arrive in another
+          order. `timestamp` says when each one happened.
+        - Check the signature before using an event. It follows [Standard Webhooks](https://www.standardwebhooks.com),
+          which has libraries for many languages.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/WebhookId"
+        - $ref: "#/components/parameters/WebhookTimestamp"
+        - $ref: "#/components/parameters/WebhookSignature"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageEvent"
+      responses:
+        "200":
+          description: Your system received it.
+  operation:
+    post:
+      summary: All the messages of an operation have a result
+      description: |
+        As the events of the messages. It is sent again if someone retries a message and the operation finishes again.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/WebhookId"
+        - $ref: "#/components/parameters/WebhookTimestamp"
+        - $ref: "#/components/parameters/WebhookSignature"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationEvent"
+      responses:
+        "200":
+          description: Your system received it.
 components:
   securitySchemes:
     apiKey:
@@ -517,6 +565,29 @@ components:
       scheme: bearer
       description: An API key. The user creates it on the phone, which shows it only once.
   parameters:
+    WebhookId:
+      name: webhook-id
+      in: header
+      required: true
+      description: The same as `eventId`.
+      schema:
+        type: string
+    WebhookTimestamp:
+      name: webhook-timestamp
+      in: header
+      required: true
+      description: When the phone sent this attempt, in seconds since 1970. Reject the ones that are too old.
+      schema:
+        type: string
+    WebhookSignature:
+      name: webhook-signature
+      in: header
+      required: true
+      description: |
+        `v1,` and the HMAC-SHA256, in base 64, of the identifier, the timestamp and the body, separated by dots. The key
+        is the secret of the webhook, without `whsec_` and decoded from base 64.
+      schema:
+        type: string
     MessageId:
       name: id
       in: path
@@ -754,6 +825,14 @@ components:
           type: [string, "null"]
           maxLength: 255
           description: What your system uses to recognize the operation. It can be repeated.
+        callbackUrl:
+          type: [string, "null"]
+          format: uri
+          maxLength: 2048
+          description: |
+            Where to receive the events of these messages. The user must have added this address to the webhooks of the
+            phone, or one that contains it: with `https://example.com/sms`, the address
+            `https://example.com/sms/orders?id=7` is also valid.
     OperationStatus:
       type: string
       enum:
@@ -1009,6 +1088,88 @@ components:
           minimum: 0
         status:
           $ref: "#/components/schemas/MessageStatus"
+    MessageEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - event
+        - eventId
+        - operationId
+        - messageId
+        - to
+        - slot
+        - status
+        - errorCode
+        - reference
+        - timestamp
+      properties:
+        event:
+          type: string
+          enum:
+            - message.submitted
+            - message.sent
+            - message.delivered
+            - message.undelivered
+            - message.failed
+            - message.rejected
+            - message.canceled
+          description: "`message.failed` is also for the messages with the status `UNKNOWN`."
+        eventId:
+          type: string
+        operationId:
+          type: string
+        messageId:
+          type: [string, "null"]
+        to:
+          type: [string, "null"]
+          description: The number, or `null` if the user deleted the message from the phone.
+        slot:
+          type: [integer, "null"]
+          minimum: 0
+        status:
+          $ref: "#/components/schemas/MessageStatus"
+        errorCode:
+          $ref: "#/components/schemas/ErrorCode"
+        reference:
+          type: [string, "null"]
+          description: The one of the request.
+        timestamp:
+          type: string
+          format: date-time
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+          description: When the status changed.
+    OperationEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - event
+        - eventId
+        - operationId
+        - status
+        - stats
+        - reference
+        - timestamp
+      properties:
+        event:
+          type: string
+          enum:
+            - operation.completed
+        eventId:
+          type: string
+        operationId:
+          type: string
+        status:
+          $ref: "#/components/schemas/OperationStatus"
+        stats:
+          $ref: "#/components/schemas/Stats"
+        reference:
+          type: [string, "null"]
+          description: The one of the request.
+        timestamp:
+          type: string
+          format: date-time
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+          description: When the last message had a result.
     Pagination:
       type: object
       additionalProperties: false
@@ -1243,6 +1404,7 @@ components:
           type: string
           enum:
             - address_not_allowed
+            - callback_not_allowed
             - conversation_not_found
             - destination_not_allowed
             - emergency_number
@@ -1250,6 +1412,7 @@ components:
             - host_not_allowed
             - idempotency_key_reused
             - internal_error
+            - invalid_callback
             - invalid_idempotency_key
             - invalid_json
             - invalid_message

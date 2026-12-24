@@ -25,12 +25,16 @@ import javax.inject.Singleton
         SimRecord::class,
         ApiKeyRecord::class,
         AuditRecord::class,
+        WebhookRecord::class,
+        DeliveryRecord::class,
+        PositionRecord::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5, spec = MoveSettings::class),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 internal abstract class GatewayDatabase : RoomDatabase() {
@@ -45,6 +49,10 @@ internal abstract class GatewayDatabase : RoomDatabase() {
     abstract fun keys(): ApiKeyDao
 
     abstract fun audit(): AuditDao
+
+    abstract fun webhooks(): WebhookDao
+
+    abstract fun deliveries(): DeliveryDao
 }
 
 @Module
@@ -85,4 +93,10 @@ internal object DatabaseModule {
 
     @Provides
     fun audit(database: GatewayDatabase): AuditDao = database.audit()
+
+    @Provides
+    fun webhooks(database: GatewayDatabase): WebhookDao = database.webhooks()
+
+    @Provides
+    fun deliveries(database: GatewayDatabase): DeliveryDao = database.deliveries()
 }
