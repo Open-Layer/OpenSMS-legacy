@@ -1,10 +1,8 @@
 package app.opensms.feature.gateway
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,7 +35,7 @@ fun EventsScreen(
                         selected = onlyErrors,
                         onClick = { viewModel.showOnlyErrors(!onlyErrors) },
                         label = { Text(stringResource(R.string.gateway_only_errors)) },
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                     if (events?.isEmpty() == true) Message(stringResource(R.string.gateway_events_empty))
                 }
@@ -54,10 +52,9 @@ private fun EventItem(
     val event = item.event
     val sim = event.simSlot?.let { stringResource(R.string.gateway_sim, it + 1) }
     val failure = event.failure?.let { stringResource(it.explanation()) }
-    ListItem(
-        headlineContent = { Text(item.number ?: stringResource(R.string.gateway_deleted)) },
-        modifier = Modifier.clickable(onClick = onClick),
-        supportingContent = { Text(listOfNotNull(dateOf(event.createdAt), sim, failure).joinToString(" · ")) },
-        trailingContent = { StatusLabel(event.status.title(), event.failure != null) },
-    )
+    Option(
+        title = item.number ?: stringResource(R.string.gateway_deleted),
+        onClick = onClick,
+        detail = listOfNotNull(dateOf(event.createdAt), sim, failure).joinToString(SEPARATOR),
+    ) { StatusLabel(event.status.title(), event.failure != null) }
 }

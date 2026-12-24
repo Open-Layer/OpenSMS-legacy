@@ -1,15 +1,12 @@
 package app.opensms.feature.gateway
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,12 +55,12 @@ private fun OperationItem(
             dateOf(operation.record.createdAt),
             operation.record.reference,
         )
-    ListItem(
-        headlineContent = { Text(operation.text(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        modifier = Modifier.clickable(onClick = onClick),
-        supportingContent = { Text(details.joinToString(" · ")) },
-        trailingContent = { StatusLabel(status.title(), status.isProblem) },
-    )
+    Option(
+        title = operation.text(),
+        onClick = onClick,
+        detail = details.joinToString(SEPARATOR),
+        titleLines = 1,
+    ) { StatusLabel(status.title(), status.isProblem) }
 }
 
 /** One request, with its messages. */
@@ -100,27 +96,17 @@ private fun Summary(
     val stats = operation.stats
     val waiting = stats[MessageStatus.QUEUED] + stats[MessageStatus.SCHEDULED]
     Column {
-        SelectionContainer {
-            Text(operation.text(), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
-        }
-        Detail(R.string.gateway_status, stringResource(stats.toStatus().title()))
-        if (stats.pending > 0) {
-            val progress = (stats.total - stats.pending) / stats.total.toFloat()
-            LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-        }
-        Detail(R.string.gateway_date, dateOf(operation.record.createdAt))
-        operation.record.scheduledAt?.let { Detail(R.string.gateway_scheduled_for, dateOf(it)) }
-        operation.record.reference?.let { Detail(R.string.gateway_reference, it) }
-        Detail(R.string.gateway_client, listOfNotNull(operation.record.client, key?.title()).joinToString(" · "))
-        if (waiting > 0) {
-            TextButton(onClick = { canceling = true }, modifier = Modifier.padding(horizontal = 4.dp)) {
-                Text(stringResource(R.string.gateway_cancel_operation))
+        Group {
+            OperationDetails(operation, key)
+            if (waiting > 0) {
+                Option(
+                    title = stringResource(R.string.gateway_cancel_operation),
+                    onClick = { canceling = true },
+                    icon = R.drawable.ic_gateway_delete,
+                )
             }
         }
-        Section(stringResource(R.string.gateway_stats))
-        MessageStatus.entries.filter { stats[it] > 0 }.forEach { status ->
-            Count(stringResource(status.title()), stats[status], status.isProblem)
-        }
+        Counts(stats, stringResource(R.string.gateway_progress))
         Section(stringResource(R.string.gateway_messages))
     }
     if (canceling) {
@@ -131,6 +117,33 @@ private fun Summary(
             onConfirm = onCancel,
             onDismiss = { canceling = false },
         )
+    }
+}
+
+@Composable
+private fun OperationDetails(
+    operation: Operation,
+    key: ApiKeyRecord?,
+) {
+    val record = operation.record
+    val stats = operation.stats
+    Details {
+        SelectionContainer {
+            Text(
+                text = operation.text(),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        Detail(R.string.gateway_status, stringResource(stats.toStatus().title()))
+        if (stats.pending > 0) {
+            val progress = (stats.total - stats.pending) / stats.total.toFloat()
+            LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+        }
+        Detail(R.string.gateway_date, dateOf(record.createdAt))
+        record.scheduledAt?.let { Detail(R.string.gateway_scheduled_for, dateOf(it)) }
+        record.reference?.let { Detail(R.string.gateway_reference, it) }
+        Detail(R.string.gateway_client, listOfNotNull(record.client, key?.title()).joinToString(SEPARATOR))
     }
 }
 

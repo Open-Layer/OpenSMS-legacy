@@ -45,7 +45,7 @@ internal class ApiQuery(
         MessageFilter(
             operationId = operationId ?: read(OPERATION, "the identifier of an operation", ::text),
             reference = read(REFERENCE, "a reference", ::text),
-            status = status(),
+            statuses = status()?.let(::setOf) ?: MessageStatus.entries.toSet(),
             slot = read(SLOT, "the number of a slot", String::toIntOrNull),
             sentSince = read(SENT_SINCE, DATE, ::parseDate),
             sentBefore = read(SENT_BEFORE, DATE, ::parseDate),

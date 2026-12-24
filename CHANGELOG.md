@@ -50,9 +50,13 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Webhooks: the phone tells other systems what happens to each message, with a signature, and tries again for 24 hours. `callbackUrl` chooses the address in each request, among the ones that the user added on the phone.
 - Log of the notices that each system received in the last 7 days.
 - The user chooses for how many days the phone keeps the activity of the API, 30 by default.
+- Bar with the main screens: the messages, the API and the settings.
+- Links to the terms and conditions and to the privacy policy, in the settings.
 
 ### Changed
 
+- All the settings are in one screen, in groups that show what the user chose. The ones of the API are no longer inside its activity.
+- The API screen shows first its address, the SIMs that stopped and how many messages are waiting, sent or with errors. The list of messages is filtered by these groups, and not by each status.
 - New contract of the API, which replaces the previous one: `message`, `slot` from 0, `segments`, statuses in capital letters, and always an operation in the answer. `GET /v1/messages` has only the messages of the API.
 - The phone keeps the number and the text of the messages of the API for 30 days.
 - The API and the app do not limit how many messages can be sent.

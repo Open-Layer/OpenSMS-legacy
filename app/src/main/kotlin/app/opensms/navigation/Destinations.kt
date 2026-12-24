@@ -2,7 +2,7 @@ package app.opensms.navigation
 
 import android.content.Intent
 import androidx.navigation3.runtime.NavKey
-import app.opensms.core.model.MessageStatus
+import app.opensms.feature.gateway.MessageGroup
 import app.opensms.feature.gateway.opensGateway
 import app.opensms.feature.messaging.toConversationId
 import app.opensms.feature.messaging.toMessageRequest
@@ -47,8 +47,17 @@ data object Settings : NavKey
 @Serializable
 data object Gateway : NavKey
 
+/** Where the API is, and what keeps it there. */
 @Serializable
-data object GatewaySettings : NavKey
+data object GatewayConnection : NavKey
+
+/** Who can use the API, and what they can do. */
+@Serializable
+data object GatewayAccess : NavKey
+
+/** How the phone sends the messages of the API, and with which SIMs. */
+@Serializable
+data object GatewaySending : NavKey
 
 /** The requests that the API accepted. */
 @Serializable
@@ -59,24 +68,16 @@ data class Operation(
     val id: String,
 ) : NavKey
 
-/** @property status the only one to show at first, or `null` for all of them. */
+/** @property group the only ones to show at first, or `null` for all of them. */
 @Serializable
 data class ApiMessages(
-    val status: MessageStatus? = null,
+    val group: MessageGroup? = null,
 ) : NavKey
 
 @Serializable
 data class ApiMessage(
     val id: String,
 ) : NavKey
-
-/** The SIMs that send the messages of the API. */
-@Serializable
-data object Sims : NavKey
-
-/** The keys that the clients of the API use. */
-@Serializable
-data object ApiKeys : NavKey
 
 @Serializable
 data object SecurityLog : NavKey

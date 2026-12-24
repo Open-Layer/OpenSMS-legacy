@@ -69,3 +69,4 @@ Link related ADRs when applicable.
 | [0023](0023-webhooks-of-the-messages.md) | Webhooks of the messages | Accepted |
 | [0024](0024-scheduled-sending.md) | Scheduled sending | Accepted |
 | [0025](0025-website.md) | Website of the project | Accepted |
+| [0026](0026-navigation-and-settings.md) | Main screens and settings of the app | Accepted |

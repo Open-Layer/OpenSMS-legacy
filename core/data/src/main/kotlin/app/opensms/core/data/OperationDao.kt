@@ -112,7 +112,7 @@ internal interface OperationDao {
     suspend fun messages(
         operationId: String?,
         reference: String?,
-        status: MessageStatus?,
+        statuses: Set<MessageStatus>,
         number: String?,
         slot: Int?,
         sentSince: Long?,
@@ -126,7 +126,7 @@ internal interface OperationDao {
     suspend fun countMessages(
         operationId: String?,
         reference: String?,
-        status: MessageStatus?,
+        statuses: Set<MessageStatus>,
         number: String?,
         slot: Int?,
         sentSince: Long?,
@@ -184,7 +184,7 @@ internal interface OperationDao {
         const val CONDITIONS =
             "(:operationId IS NULL OR m.operationId = :operationId) " +
                 "AND (:reference IS NULL OR o.reference = :reference) " +
-                "AND (:status IS NULL OR m.status = :status) " +
+                "AND m.status IN (:statuses) " +
                 "AND (:number IS NULL OR m.number = :number) " +
                 "AND (:slot IS NULL OR COALESCE(m.simSlot, m.requestedSlot) = :slot) " +
                 "AND (:sentSince IS NULL OR m.sentAt >= :sentSince) " +

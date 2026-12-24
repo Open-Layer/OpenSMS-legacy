@@ -2,8 +2,6 @@ package app.opensms.feature.gateway
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -47,13 +45,10 @@ private fun Delivery(
     val problem = delivery.problem?.let { stringResource(it.explanation(), delivery.answer ?: 0) }
     val attempts =
         delivery.attempts.takeIf { it > 1 }?.let { pluralStringResource(R.plurals.gateway_delivery_attempts, it, it) }
-    ListItem(
-        headlineContent = { Text(stringResource(delivery.event.title())) },
-        supportingContent = {
-            Text(listOfNotNull(dateOf(delivery.createdAt), host, attempts, problem).joinToString(" · "))
-        },
-        trailingContent = { StatusLabel(delivery.status(), delivery.problem != null) },
-    )
+    Item(
+        title = stringResource(delivery.event.title()),
+        detail = listOfNotNull(dateOf(delivery.createdAt), host, attempts, problem).joinToString(SEPARATOR),
+    ) { StatusLabel(delivery.status(), delivery.problem != null) }
 }
 
 @StringRes
