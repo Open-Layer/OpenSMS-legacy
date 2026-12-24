@@ -10,15 +10,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** What the user can change of the API. */
-internal interface GatewayActions {
-    fun turnOff()
-
+/** What the user can change of the connection. */
+internal interface ConnectionActions {
     fun setVpn(allowed: Boolean)
 
     fun setStartOnBoot(start: Boolean)
-
-    fun setHistory(allowed: Boolean)
 }
 
 @HiltViewModel
@@ -30,7 +26,7 @@ internal class GatewayViewModel
         private val keys: ApiKeys,
         private val retention: Retention,
     ) : ViewModel(),
-        GatewayActions {
+        ConnectionActions {
         private val _newKey = MutableStateFlow<String?>(null)
 
         /** The key that the user has to copy now, because it cannot be read again. */
@@ -53,7 +49,7 @@ internal class GatewayViewModel
             }
         }
 
-        override fun turnOff() {
+        fun turnOff() {
             viewModelScope.launch { gateway.turnOff() }
         }
 
@@ -67,7 +63,7 @@ internal class GatewayViewModel
 
         override fun setStartOnBoot(start: Boolean) = update { it.copy(startOnBoot = start) }
 
-        override fun setHistory(allowed: Boolean) = update { it.copy(history = allowed) }
+        fun setHistory(allowed: Boolean) = update { it.copy(history = allowed) }
 
         fun setRetention(days: Int) {
             viewModelScope.launch { retention.setDays(days) }

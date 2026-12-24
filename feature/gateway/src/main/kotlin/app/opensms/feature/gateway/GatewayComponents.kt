@@ -1,163 +1,161 @@
 package app.opensms.feature.gateway
 
-import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import java.text.NumberFormat
 
-/** A screen with its title. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** A screen with its title, which the user can close. */
 @Composable
 internal fun Page(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (PaddingValues) -> Unit,
+) = PageLayout(
+    title = { Text(title) },
+    modifier = modifier,
+    navigation = {
+        IconButton(onClick = onBack) {
+            Icon(painterResource(R.drawable.ic_gateway_back), stringResource(R.string.gateway_back))
+        }
+    },
+    content = content,
+)
+
+/** @param bar the main one of the app, because this screen is one of its options. */
+@Composable
+internal fun MainPage(
+    title: String,
+    bar: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (PaddingValues) -> Unit,
+) = PageLayout(
+    title = {
+        // In line with the titles of the groups.
+        Text(title, Modifier.padding(start = 16.dp), style = MaterialTheme.typography.headlineMedium)
+    },
+    modifier = modifier,
+    bar = bar,
+    content = content,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PageLayout(
+    title: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    navigation: @Composable () -> Unit = {},
+    bar: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
 ) {
+    val background = MaterialTheme.colorScheme.surfaceContainer
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(title) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_gateway_back), stringResource(R.string.gateway_back))
-                    }
-                },
+                title = title,
+                navigationIcon = navigation,
+                colors = TopAppBarDefaults.topAppBarColors(background, background),
             )
         },
+        bottomBar = bar,
+        containerColor = background,
         content = content,
     )
 }
+
+/** The content of a screen that is not a long list. */
+@Composable
+internal fun PageColumn(
+    padding: PaddingValues,
+    content: @Composable ColumnScope.() -> Unit,
+) = Column(
+    modifier =
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(padding)
+            .padding(bottom = 24.dp),
+    content = content,
+)
 
 /** The title of a group of options. */
 @Composable
 internal fun Section(title: String) {
     Text(
         text = title,
-        modifier = Modifier.semantics { heading() }.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp),
+        modifier = Modifier.semantics { heading() }.padding(start = 32.dp, top = 16.dp, end = 32.dp, bottom = 8.dp),
         color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.titleSmall,
     )
 }
 
-@Composable
-internal fun Option(
-    title: String,
-    detail: String,
-    onClick: () -> Unit,
-    onClickLabel: String? = null,
-) {
-    ListItem(
-        headlineContent = { Text(title) },
-        modifier = Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick),
-        supportingContent = { Text(detail) },
-    )
-}
-
-/** Something to read, which does nothing when the user touches it. */
-@Composable
-internal fun Fact(
-    title: String,
-    detail: String,
-) {
-    ListItem(headlineContent = { Text(title) }, supportingContent = { Text(detail) })
-}
-
-@Composable
-internal fun SwitchOption(
-    title: String,
-    detail: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    ListItem(
-        headlineContent = { Text(title) },
-        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange),
-        supportingContent = { Text(detail) },
-        // The whole row is the switch.
-        trailingContent = { Switch(checked, onCheckedChange = null) },
-    )
-}
-
+/** @param indent less than in the rest of the screen if it is inside a row. */
 @Composable
 internal fun Message(
     text: String,
     error: Boolean = false,
+    indent: Dp = 32.dp,
 ) {
     Text(
         text = text,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.padding(horizontal = indent, vertical = 8.dp),
         color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
     )
 }
 
-/** One fact, with its name. */
+/** The details of something, and what the user can do with it. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Detail(
-    @StringRes name: Int,
-    value: String,
+internal fun Sheet(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Text(
-            text = stringResource(name),
-            modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Text(value, Modifier.weight(2f), style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-/** @param onClick `null` if there is nothing to open. */
-@Composable
-internal fun Count(
-    name: String,
-    count: Int,
-    problem: Boolean,
-    onClick: (() -> Unit)? = null,
-) {
-    ListItem(
-        headlineContent = { Text(name) },
-        modifier = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick),
-        trailingContent = {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(
-                text = NumberFormat.getIntegerInstance().format(count),
-                color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleMedium,
+                text = title,
+                modifier = Modifier.semantics { heading() }.padding(horizontal = 32.dp),
+                style = MaterialTheme.typography.titleLarge,
             )
-        },
-    )
+            content()
+        }
+    }
 }
 
 /**
@@ -176,11 +174,28 @@ internal fun <T> GrowingList(
     content: @Composable (T) -> Unit,
 ) {
     val shown = items.orEmpty()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+    LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { header() }
         itemsIndexed(shown, key = { _, item -> key(item) }) { index, item ->
-            content(item)
+            // It looks like a group, although it can be too long to be one.
+            val top = if (index == 0) GROUP_CORNER else ROW_CORNER
+            val bottom = if (index == shown.lastIndex) GROUP_CORNER else ROW_CORNER
+            Box(
+                Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = ROW_GAP)
+                    .clip(RoundedCornerShape(top, top, bottom, bottom)),
+            ) { content(item) }
             if (index == shown.lastIndex) LaunchedEffect(shown.size) { onMore(shown.size) }
         }
     }
 }
+
+/** The background of a screen, for the previews of its groups. */
+@Composable
+internal fun PreviewPage(content: @Composable ColumnScope.() -> Unit) =
+    MaterialTheme {
+        Column(
+            Modifier.background(MaterialTheme.colorScheme.surfaceContainer).padding(bottom = 24.dp),
+            content = content,
+        )
+    }

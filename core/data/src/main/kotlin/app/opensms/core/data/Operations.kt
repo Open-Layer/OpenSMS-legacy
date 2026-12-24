@@ -69,6 +69,7 @@ data class Position(
 /**
  * Which messages of the API to read. Without conditions, all of them.
  *
+ * @property statuses the ones that a message can have.
  * @property number in the E.164 format.
  * @property sentSince the first date to include.
  * @property sentBefore the first date to exclude.
@@ -76,7 +77,7 @@ data class Position(
 data class MessageFilter(
     val operationId: String? = null,
     val reference: String? = null,
-    val status: MessageStatus? = null,
+    val statuses: Set<MessageStatus> = MessageStatus.entries.toSet(),
     val number: String? = null,
     val slot: Int? = null,
     val sentSince: Long? = null,
@@ -132,7 +133,7 @@ class Operations
                 dao.messages(
                     operationId,
                     reference,
-                    status,
+                    statuses,
                     number,
                     slot,
                     sentSince,
@@ -144,7 +145,7 @@ class Operations
             }
 
         suspend fun count(filter: MessageFilter): Int =
-            filter.run { dao.countMessages(operationId, reference, status, number, slot, sentSince, sentBefore) }
+            filter.run { dao.countMessages(operationId, reference, statuses, number, slot, sentSince, sentBefore) }
 
         /** All the messages of the API. */
         suspend fun stats(): MessageStats = MessageStats(dao.stats().associate { it.status to it.count })

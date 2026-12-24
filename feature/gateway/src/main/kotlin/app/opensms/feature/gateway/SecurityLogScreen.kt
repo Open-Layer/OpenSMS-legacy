@@ -38,7 +38,7 @@ fun SecurityLogScreen(
 private fun AuditRecord.summary(): String {
     val isKey = action in setOf(AuditAction.KEY_CREATED, AuditAction.KEY_REPLACED, AuditAction.KEY_REVOKED)
     val subject = detail ?: if (isKey) stringResource(R.string.gateway_key_first) else null
-    return listOfNotNull(dateOf(createdAt), subject).joinToString(" · ")
+    return listOfNotNull(dateOf(createdAt), subject).joinToString(SEPARATOR)
 }
 
 @StringRes

@@ -27,7 +27,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -60,13 +59,14 @@ import app.opensms.core.model.Conversation
 import app.opensms.core.model.MessageAddress
 import app.opensms.core.model.SimCard
 
+/** @param bar the main one of the app, because this screen is one of its options. */
 @Composable
 fun ConversationsScreen(
     onOpen: (conversationId: Long) -> Unit,
     onWrite: () -> Unit,
     onSearch: () -> Unit,
-    onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    bar: @Composable () -> Unit,
 ) {
     val viewModel = hiltViewModel<ConversationsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -77,11 +77,11 @@ fun ConversationsScreen(
         onOpen = onOpen,
         onWrite = onWrite,
         onSearch = onSearch,
-        onSettings = onSettings,
         onDelete = viewModel::delete,
         onRetry = viewModel::retry,
         onNotify = rememberNotificationsRequest().takeUnless { notified },
         modifier = modifier,
+        bar = bar,
     )
 }
 
@@ -92,11 +92,11 @@ private fun ConversationsLayout(
     onOpen: (Long) -> Unit,
     onWrite: () -> Unit,
     onSearch: () -> Unit,
-    onSettings: () -> Unit,
     onDelete: (Long) -> Unit,
     onRetry: () -> Unit,
     onNotify: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    bar: @Composable () -> Unit,
 ) {
     var silent by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -104,10 +104,11 @@ private fun ConversationsLayout(
         modifier = modifier,
         topBar = {
             Column {
-                ConversationsBar(onSearch, onSettings)
+                ConversationsBar(onSearch)
                 if (onNotify != null && !silent) NotificationsOff(onNotify, onDismiss = { silent = true })
             }
         },
+        bottomBar = bar,
         floatingActionButton = {
             FloatingActionButton(onClick = onWrite) {
                 Icon(painterResource(R.drawable.ic_add), stringResource(R.string.new_message))
@@ -149,10 +150,7 @@ private fun ConversationsLayout(
 
 /** It looks like a text field, but the search has its own screen. */
 @Composable
-private fun ConversationsBar(
-    onSearch: () -> Unit,
-    onSettings: () -> Unit,
-) {
+private fun ConversationsBar(onSearch: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     // The conversations scroll below it.
     Surface {
@@ -168,20 +166,16 @@ private fun ConversationsBar(
             color = colors.surfaceContainerHigh,
         ) {
             Row(
-                modifier = Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+                modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = colors.onSurfaceVariant)
                 Text(
                     text = stringResource(R.string.search),
-                    modifier = Modifier.weight(1f),
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                IconButton(onClick = onSettings) {
-                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
-                }
             }
         }
     }
@@ -336,10 +330,10 @@ private fun ConversationsScreenPreview() {
             onOpen = {},
             onWrite = {},
             onSearch = {},
-            onSettings = {},
             onDelete = {},
             onRetry = {},
             onNotify = {},
+            bar = {},
         )
     }
 }

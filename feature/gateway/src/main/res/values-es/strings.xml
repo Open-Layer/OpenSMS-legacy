@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="gateway_section">Otros sistemas</string>
     <string name="gateway_title">API en la red local</string>
-    <string name="gateway_on">Activada</string>
-    <string name="gateway_off">Desactivada</string>
-    <string name="gateway_enable">Activar la API</string>
     <string name="gateway_enable_detail">Tus propios sistemas pueden usar este teléfono desde la misma red.</string>
     <string name="gateway_connection">Conexión</string>
     <string name="gateway_address">Dirección</string>
@@ -23,7 +19,7 @@
     <string name="gateway_keep">Mantenerla activa</string>
     <string name="gateway_boot">Iniciar al encender el teléfono</string>
     <string name="gateway_boot_detail">Recomendado si usas este teléfono solo para la API.</string>
-    <string name="gateway_battery">Evita que Android la detenga</string>
+    <string name="gateway_battery">Ahorro de batería</string>
     <string name="gateway_battery_xiaomi">Xiaomi detiene las apps que no estás usando. En los ajustes de OpenSMS, activa el inicio automático y elige Sin restricciones en el ahorro de batería.</string>
     <string name="gateway_battery_samsung">Samsung suspende las apps que no estás usando. En los ajustes de batería, añade OpenSMS a las apps que nunca se suspenden.</string>
     <string name="gateway_battery_huawei">En los ajustes de batería, abre Inicio de aplicaciones, gestiona OpenSMS manualmente y permite que se inicie y funcione en segundo plano.</string>
@@ -37,20 +33,22 @@
     <string name="gateway_warning">Solo en una red de confianza</string>
     <string name="gateway_warning_detail">La API no cifra lo que envía. Otra persona en la misma red podría leer los mensajes y la clave de API, y usarla para enviar SMS desde este teléfono. No hay ningún límite, así que podría gastar todo tu saldo.\n\nNo la uses en redes públicas. Una VPN cifra la conexión.</string>
     <string name="gateway_done">Listo</string>
-    <string name="gateway_sending">Envíos</string>
-    <string name="gateway_history">Permitir leer todos tus SMS</string>
-    <string name="gateway_history_detail">Si está desactivado, cada sistema solo puede leer los mensajes que se enviaron por la API.</string>
+    <string name="gateway_sending">Envíos de la API</string>
+    <string name="gateway_history">Leer todos tus SMS</string>
+    <string name="gateway_history_detail">Si está desactivado, solo leen los que se enviaron por la API.</string>
     <string name="gateway_history_warning">¿Permitir leer todos tus SMS?</string>
     <string name="gateway_history_warning_detail">Cualquier sistema con una clave de API podrá leer todos los SMS de este teléfono, también los antiguos. Esto incluye tus conversaciones privadas y los códigos de verificación de tu banco y de otros servicios.\n\nLa API no los cifra.</string>
     <string name="gateway_history_allow">Permitir</string>
     <string name="gateway_sim">SIM %1$d</string>
-    <string name="gateway_special">Permitir números cortos y especiales</string>
-    <string name="gateway_special_detail">Pueden costar mucho más que un SMS normal. Los números de emergencia siempre están bloqueados.</string>
-    <string name="gateway_settings">Ajustes de la API</string>
-    <string name="gateway_off_detail">Desactivada. Abre los ajustes para activarla.</string>
-    <string name="gateway_on_detail">Activada: %1$s</string>
+    <string name="gateway_special">Enviar a números cortos y especiales</string>
+    <string name="gateway_special_detail">Pueden costar mucho más. Los de emergencia siempre están bloqueados.</string>
+    <string name="gateway_on_detail">Activada en %1$s</string>
     <string name="gateway_pending_off">Hay mensajes en espera. Se enviarán cuando actives la API.</string>
-    <string name="gateway_stats">Mensajes</string>
+    <plurals name="gateway_stats">
+        <item quantity="one">Mensajes del último día</item>
+        <item quantity="many">Mensajes de los últimos %d de días</item>
+        <item quantity="other">Mensajes de los últimos %d días</item>
+    </plurals>
     <string name="gateway_activity">Actividad</string>
     <string name="gateway_activity_empty">Ningún sistema ha enviado mensajes por la API todavía.</string>
     <string name="gateway_operations">Operaciones</string>
@@ -114,14 +112,12 @@
     <string name="gateway_failure_number">El número no es válido.</string>
     <string name="gateway_failure_emergency">La API nunca envía a números de emergencia.</string>
     <string name="gateway_failure_special">Los números cortos y especiales necesitan tu permiso.</string>
-    <string name="gateway_sims">Tarjetas SIM</string>
+    <string name="gateway_sims">SIM que usa la API</string>
     <string name="gateway_sims_empty">OpenSMS no encuentra ninguna SIM. Comprueba que es la app de mensajes predeterminada.</string>
     <string name="gateway_sims_turns">Las SIM se turnan, un mensaje cada una. Un sistema también puede pedir una de ellas.</string>
     <string name="gateway_sim_named">SIM %1$d: %2$s</string>
-    <string name="gateway_count">%1$s: %2$d</string>
-    <string name="gateway_sim_use">Usarla en la API</string>
+    <string name="gateway_sim_use">Usar %1$s en la API</string>
     <string name="gateway_sim_use_detail">Si está desactivada, solo tú puedes enviar con esta SIM.</string>
-    <string name="gateway_sim_name">Nombre</string>
     <string name="gateway_sim_rename">Cambiar el nombre</string>
     <string name="gateway_sim_operator">Operadora</string>
     <string name="gateway_sim_number">Número</string>
@@ -138,9 +134,8 @@
     <string name="gateway_paused_title">%1$s dejó de enviar</string>
     <string name="gateway_sim_wait">Espera por una SIM</string>
     <string name="gateway_sim_wait_hours">Horas de espera por una SIM</string>
-    <string name="gateway_security">Seguridad</string>
     <string name="gateway_keys">Claves de API</string>
-    <string name="gateway_keys_detail">Cada sistema necesita una clave. Con una distinta para cada sistema, puedes quitar una sin cambiar las demás.</string>
+    <string name="gateway_keys_detail">Con una clave distinta para cada sistema, puedes quitar una sin cambiar las demás.</string>
     <string name="gateway_keys_empty">No hay claves, así que ningún sistema puede usar la API.</string>
     <string name="gateway_keys_revoked">Revocadas</string>
     <string name="gateway_key">Clave de API</string>
@@ -150,7 +145,7 @@
     <string name="gateway_key_end">Termina en</string>
     <string name="gateway_key_created">Creada</string>
     <string name="gateway_key_last_use">Último uso</string>
-    <string name="gateway_key_unused">Nunca</string>
+    <string name="gateway_key_unused">Sin usar todavía</string>
     <string name="gateway_key_new">Copia la clave de API</string>
     <string name="gateway_key_new_detail">Tu sistema la necesita para usar la API. OpenSMS no la guarda, así que no podrás verla otra vez.</string>
     <string name="gateway_key_replace">Reemplazar</string>
@@ -177,8 +172,6 @@
     <string name="gateway_log_webhook_changed">Se cambió un webhook</string>
     <string name="gateway_log_webhook_deleted">Se eliminó un webhook</string>
     <string name="gateway_notices">Avisos a tus sistemas</string>
-    <string name="gateway_webhooks">Webhooks</string>
-    <string name="gateway_webhooks_detail">Tus sistemas se enteran de lo que pasa con cada mensaje, sin preguntar</string>
     <string name="gateway_webhooks_explanation">OpenSMS llama a estas direcciones cuando cambia un mensaje de la API. Funciona mientras la API está activada.</string>
     <string name="gateway_webhook_create">Añadir un webhook</string>
     <string name="gateway_webhook_edit">Editar</string>
@@ -209,7 +202,6 @@
     <string name="gateway_secret_new_title">¿Nuevo secreto para %1$s?</string>
     <string name="gateway_secret_new_detail">OpenSMS dejará de usar el actual ahora. Tendrás que cambiarlo en tu sistema.</string>
     <string name="gateway_deliveries">Registro de avisos</string>
-    <string name="gateway_deliveries_open">Ver los avisos</string>
     <string name="gateway_deliveries_detail">Lo que recibió cada sistema en los últimos 7 días. Si un aviso no llega, OpenSMS lo intenta de nuevo durante un día.</string>
     <string name="gateway_delivery_waiting">En espera</string>
     <string name="gateway_delivery_failed">No recibido</string>
@@ -220,7 +212,6 @@
     <string name="gateway_problem_not_local">La dirección no está en una red local, así que necesita https://</string>
     <string name="gateway_problem_rejected">El sistema respondió con el código %1$d</string>
     <string name="gateway_problem_secret">El secreto se perdió. Crea uno nuevo</string>
-    <string name="gateway_data">Datos</string>
     <string name="gateway_retention">Conservar la actividad</string>
     <string name="gateway_retention_days">Días para conservar la actividad</string>
     <plurals name="gateway_total">
@@ -228,36 +219,20 @@
         <item quantity="many">%d mensajes</item>
         <item quantity="other">%d mensajes</item>
     </plurals>
-    <plurals name="gateway_interval_detail">
-        <item quantity="one">%d segundo entre mensajes, por cada SMS que ocupa el texto</item>
-        <item quantity="many">%d segundos entre mensajes, por cada SMS que ocupa el texto</item>
-        <item quantity="other">%d segundos entre mensajes, por cada SMS que ocupa el texto</item>
-    </plurals>
-    <plurals name="gateway_max_attempts_detail">
-        <item quantity="one">%d intento, si el teléfono no puede enviarlo</item>
-        <item quantity="many">%d intentos, si el teléfono no puede enviarlo</item>
-        <item quantity="other">%d intentos, si el teléfono no puede enviarlo</item>
-    </plurals>
+    <string name="gateway_interval_detail">Entre un mensaje y el siguiente, por cada SMS que ocupa el texto</string>
+    <string name="gateway_max_attempts_detail">Si el teléfono no puede enviarlo</string>
     <plurals name="gateway_cancel_operation_detail">
         <item quantity="one">%d mensaje no se enviará. No se puede deshacer.</item>
         <item quantity="many">%d mensajes no se enviarán. No se puede deshacer.</item>
         <item quantity="other">%d mensajes no se enviarán. No se puede deshacer.</item>
     </plurals>
-    <plurals name="gateway_sim_wait_detail">
-        <item quantity="one">%d hora, si ninguna puede enviar. Después, el mensaje falla</item>
-        <item quantity="many">%d horas, si ninguna puede enviar. Después, el mensaje falla</item>
-        <item quantity="other">%d horas, si ninguna puede enviar. Después, el mensaje falla</item>
-    </plurals>
+    <string name="gateway_sim_wait_detail">Si ninguna puede enviar. Después, el mensaje falla</string>
     <plurals name="gateway_keys_count">
-        <item quantity="one">%d clave funciona</item>
-        <item quantity="many">%d de claves funcionan</item>
-        <item quantity="other">%d claves funcionan</item>
+        <item quantity="one">%d clave</item>
+        <item quantity="many">%d de claves</item>
+        <item quantity="other">%d claves</item>
     </plurals>
-    <plurals name="gateway_retention_detail">
-        <item quantity="one">%d día. Después, OpenSMS borra las operaciones y los registros. Tus conversaciones se quedan</item>
-        <item quantity="many">%d de días. Después, OpenSMS borra las operaciones y los registros. Tus conversaciones se quedan</item>
-        <item quantity="other">%d días. Después, OpenSMS borra las operaciones y los registros. Tus conversaciones se quedan</item>
-    </plurals>
+    <string name="gateway_retention_detail">Tus conversaciones no se borran</string>
     <plurals name="gateway_webhook_waiting">
         <item quantity="one">%1$d aviso está esperando</item>
         <item quantity="many">%1$d avisos están esperando</item>
@@ -273,12 +248,62 @@
         <item quantity="many">%1$d intentos</item>
         <item quantity="other">%1$d intentos</item>
     </plurals>
-    <string name="gateway_docs_help">Ayuda</string>
-    <string name="gateway_docs">Documentación de la API</string>
-    <string name="gateway_docs_detail">Cómo usarla, con ejemplos para tu teléfono</string>
+    <string name="gateway_api">API</string>
+    <string name="gateway_use">Usar la API</string>
+    <string name="gateway_on_title">Activada en la red local</string>
+    <string name="gateway_off_title">La API está desactivada</string>
+    <string name="gateway_access">Claves y permisos</string>
+    <string name="gateway_sims_sending">SIM y envíos</string>
+    <string name="gateway_port_summary">Puerto %1$d</string>
+    <string name="gateway_boot_summary">Se inicia con el teléfono</string>
+    <string name="gateway_reads_all">Leen todos tus SMS</string>
+    <string name="gateway_reads_api">Solo ven los SMS de la API</string>
+    <string name="gateway_sims_paused">%1$s en pausa</string>
+    <string name="gateway_webhooks_none">Tus sistemas se enteran de lo que pasa con cada mensaje</string>
+    <string name="gateway_address_title">Dirección para tus sistemas</string>
+    <string name="gateway_address_off">Aparecerá aquí cuando actives la API.</string>
+    <string name="gateway_network">Red</string>
+    <string name="gateway_copied">Copiado</string>
+    <string name="gateway_permissions">Qué pueden hacer tus sistemas</string>
+    <string name="gateway_key_ends">Termina en %1$s</string>
+    <string name="gateway_key_used">Último uso: %1$s</string>
+    <string name="gateway_keys_show">Mostrar</string>
+    <string name="gateway_keys_hide">Ocultar</string>
+    <string name="gateway_sim_check">Los últimos 3 mensajes fallaron. Revisa su saldo antes de volver a usarla.</string>
+    <string name="gateway_interval_seconds">Segundos entre mensajes</string>
+    <string name="gateway_seconds">%1$d s</string>
+    <string name="gateway_hours">%1$d h</string>
+    <string name="gateway_retention_explanation">Después de este tiempo, OpenSMS borra las operaciones y los registros de la API. Tus conversaciones se quedan.</string>
+    <string name="gateway_group_waiting">En espera</string>
+    <string name="gateway_group_sent">Enviados</string>
+    <string name="gateway_group_problem">Con errores</string>
+    <string name="gateway_group_canceled">Cancelados</string>
+    <string name="gateway_progress">Avance</string>
+    <plurals name="gateway_days">
+        <item quantity="one">%d día</item>
+        <item quantity="many">%d de días</item>
+        <item quantity="other">%d días</item>
+    </plurals>
+    <plurals name="gateway_sims_count">
+        <item quantity="one">%d SIM</item>
+        <item quantity="many">%d de SIM</item>
+        <item quantity="other">%d SIM</item>
+    </plurals>
+    <plurals name="gateway_interval_summary">
+        <item quantity="one">%d segundo entre mensajes</item>
+        <item quantity="many">%d de segundos entre mensajes</item>
+        <item quantity="other">%d segundos entre mensajes</item>
+    </plurals>
+    <plurals name="gateway_webhooks_count">
+        <item quantity="one">%d webhook activo</item>
+        <item quantity="many">%d de webhooks activos</item>
+        <item quantity="other">%d webhooks activos</item>
+    </plurals>
+    <string name="gateway_docs_open">Cómo usarla</string>
+    <string name="gateway_docs">Cómo usar la API</string>
     <string name="gateway_docs_intro">Tu sistema debe estar en la misma red que el teléfono. Los ejemplos funcionan en la terminal de un ordenador.</string>
     <string name="gateway_docs_off">La API está desactivada. Los ejemplos usan %1$s, y con la API activada usan la dirección de este teléfono.</string>
-    <string name="gateway_docs_key">Cambia YOUR_API_KEY por una clave de Ajustes de la API &gt; Claves de API.</string>
+    <string name="gateway_docs_key">Cambia YOUR_API_KEY por una clave de Ajustes &gt; Claves y permisos.</string>
     <string name="gateway_docs_idempotency">Usa un Idempotency-Key distinto en cada solicitud. Si no hay respuesta, repite la solicitud con el mismo: el teléfono no envía el mensaje dos veces.</string>
     <string name="gateway_docs_fields">Qué puedes enviar</string>
     <string name="gateway_docs_field_to">Un número o una lista, con el código del país</string>
@@ -325,5 +350,4 @@
     <string name="gateway_docs_guide">Abrir la guía</string>
     <string name="gateway_docs_guide_detail">En la web del proyecto, en inglés</string>
     <string name="gateway_docs_copy">Copiar el ejemplo</string>
-    <string name="gateway_docs_copied">Ejemplo copiado</string>
 </resources>

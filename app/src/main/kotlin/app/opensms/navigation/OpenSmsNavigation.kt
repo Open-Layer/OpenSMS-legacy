@@ -11,22 +11,23 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.opensms.BuildConfig
-import app.opensms.core.model.MessageStatus
+import app.opensms.feature.gateway.AccessScreen
 import app.opensms.feature.gateway.ApiDocsScreen
+import app.opensms.feature.gateway.ConnectionScreen
 import app.opensms.feature.gateway.DashboardLinks
 import app.opensms.feature.gateway.DashboardScreen
 import app.opensms.feature.gateway.DeliveriesScreen
 import app.opensms.feature.gateway.EventsScreen
-import app.opensms.feature.gateway.GatewayScreen
-import app.opensms.feature.gateway.GatewaySetting
-import app.opensms.feature.gateway.KeysScreen
+import app.opensms.feature.gateway.GatewayGroup
+import app.opensms.feature.gateway.GatewayLinks
+import app.opensms.feature.gateway.MessageGroup
 import app.opensms.feature.gateway.MessageScreen
 import app.opensms.feature.gateway.MessagesScreen
 import app.opensms.feature.gateway.OperationScreen
 import app.opensms.feature.gateway.OperationsScreen
 import app.opensms.feature.gateway.ResumeGateway
 import app.opensms.feature.gateway.SecurityLogScreen
-import app.opensms.feature.gateway.SimsScreen
+import app.opensms.feature.gateway.SendingScreen
 import app.opensms.feature.gateway.WebhookScreen
 import app.opensms.feature.gateway.WebhooksScreen
 import app.opensms.feature.messaging.ConversationScreen
@@ -68,7 +69,7 @@ internal fun OpenSmsNavigation(
                         onOpen = { backStack.open(Conversation(it)) },
                         onWrite = { backStack.open(NewMessage()) },
                         onSearch = { backStack.open(Search) },
-                        onSettings = { backStack.open(Settings) },
+                        bar = { MainBar(Conversations, backStack::switchTo) },
                     )
                 }
                 entry<NewMessage> { destination ->
@@ -89,41 +90,47 @@ internal fun OpenSmsNavigation(
                     )
                 }
                 entry<Settings> {
-                    SettingsScreen(BuildConfig.VERSION_NAME, onBack = backStack::close) {
-                        GatewaySetting(onClick = { backStack.open(Gateway) })
-                    }
+                    SettingsScreen(
+                        version = BuildConfig.VERSION_NAME,
+                        bar = { MainBar(Settings, backStack::switchTo) },
+                        gateway = { GatewayGroup(gatewayLinks(backStack)) },
+                    )
                 }
                 gateway(backStack)
             },
     )
 }
 
-private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) {
-    val links =
-        object : DashboardLinks {
-            override fun openSettings() = backStack.open(GatewaySettings)
+private fun gatewayLinks(backStack: NavBackStack<NavKey>) =
+    object : GatewayLinks {
+        override fun openConnection() = backStack.open(GatewayConnection)
 
-            override fun openOperations() = backStack.open(Operations)
+        override fun openAccess() = backStack.open(GatewayAccess)
 
-            override fun openMessages(status: MessageStatus?) = backStack.open(ApiMessages(status))
+        override fun openSending() = backStack.open(GatewaySending)
 
-            override fun openEvents() = backStack.open(Events)
-
-            override fun openSims() = backStack.open(Sims)
-
-            override fun openDocs() = backStack.open(ApiDocs)
-        }
-    val openMessage = { id: String -> backStack.open(ApiMessage(id)) }
-    entry<Gateway> { DashboardScreen(links, onBack = backStack::close) }
-    entry<GatewaySettings> {
-        GatewayScreen(
-            onKeys = { backStack.open(ApiKeys) },
-            onLog = { backStack.open(SecurityLog) },
-            onWebhooks = { backStack.open(Webhooks) },
-            onBack = backStack::close,
-        )
+        override fun openWebhooks() = backStack.open(Webhooks)
     }
-    entry<ApiKeys> { KeysScreen(onBack = backStack::close) }
+
+private fun dashboardLinks(backStack: NavBackStack<NavKey>) =
+    object : DashboardLinks {
+        override fun openOperations() = backStack.open(Operations)
+
+        override fun openMessages(group: MessageGroup?) = backStack.open(ApiMessages(group))
+
+        override fun openEvents() = backStack.open(Events)
+
+        override fun openDocs() = backStack.open(ApiDocs)
+    }
+
+private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) {
+    val openMessage = { id: String -> backStack.open(ApiMessage(id)) }
+    entry<Gateway> {
+        DashboardScreen(dashboardLinks(backStack), bar = { MainBar(Gateway, backStack::switchTo) })
+    }
+    entry<GatewayConnection> { ConnectionScreen(onBack = backStack::close) }
+    entry<GatewayAccess> { AccessScreen(onLog = { backStack.open(SecurityLog) }, onBack = backStack::close) }
+    entry<GatewaySending> { SendingScreen(onBack = backStack::close) }
     entry<SecurityLog> { SecurityLogScreen(onBack = backStack::close) }
     entry<Webhooks> {
         WebhooksScreen(
@@ -136,9 +143,8 @@ private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) 
     entry<Deliveries> { DeliveriesScreen(onBack = backStack::close) }
     entry<Operations> { OperationsScreen(onOpen = { backStack.open(Operation(it)) }, onBack = backStack::close) }
     entry<Operation> { OperationScreen(it.id, onMessage = openMessage, onBack = backStack::close) }
-    entry<ApiMessages> { MessagesScreen(it.status, onOpen = openMessage, onBack = backStack::close) }
+    entry<ApiMessages> { MessagesScreen(it.group, onOpen = openMessage, onBack = backStack::close) }
     entry<ApiMessage> { MessageScreen(it.id, onBack = backStack::close) }
-    entry<Sims> { SimsScreen(onBack = backStack::close) }
     entry<ApiDocs> { ApiDocsScreen(onBack = backStack::close) }
     entry<Events> { EventsScreen(onOpen = openMessage, onBack = backStack::close) }
 }
@@ -147,6 +153,13 @@ private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) 
 private fun NavBackStack<NavKey>.show(destination: NavKey) {
     val open = indexOfLast { it == destination || (it is Conversation && it.id == (destination as? Conversation)?.id) }
     if (open < 0) add(destination) else while (lastIndex > open) removeAt(lastIndex)
+}
+
+/** Goes to one of the main screens. From the others, going back always leads to the first one. */
+private fun NavBackStack<NavKey>.switchTo(main: NavKey) {
+    if (last() == main) return
+    while (size > 1) removeAt(lastIndex)
+    if (main != first()) add(main)
 }
 
 /** Two quick taps must not open the same screen twice. */

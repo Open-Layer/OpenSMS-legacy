@@ -2,14 +2,14 @@
 
 OpenSMS turns an Android phone into an SMS gateway for your own systems. They send requests to the phone through the local network, and the phone sends the SMS with its SIM.
 
-[openapi.yaml](openapi.yaml) is the complete reference. You can open it in any OpenAPI viewer or generate a client from it. The phone also has it, with a summary and examples for its own address, in **Settings > Local network API > API documentation**.
+[openapi.yaml](openapi.yaml) is the complete reference. You can open it in any OpenAPI viewer or generate a client from it. The phone also has it, with a summary and examples for its own address, in **API > How to use it**.
 
 > **The API does not encrypt what it sends.** Someone else on the same network could read the messages and the API key. Use it only on a network that you trust, or through a VPN.
 
 ## Turn it on
 
 1. Connect the phone and your system to the same network.
-2. In OpenSMS, open **Settings > Local network API > API settings** and turn it on.
+2. In OpenSMS, open **Settings** and turn on **Use the API**.
 3. Copy the API key. The phone shows it only once.
 4. Prevent Android from stopping the app, with the steps that the same screen shows for your phone.
 
@@ -24,7 +24,7 @@ export OPENSMS_API_KEY="the key of the phone"
 
 ## Use a key for each system
 
-In **API settings > API keys** you can create a key for each system, with a name. All of them can do the same.
+In **Settings > Keys and permissions** you can create a key for each system, with a name. All of them can do the same.
 
 - If you lose a key, or if someone else could have read it, replace it: the previous value stops working at once.
 - If a system does not need the API anymore, revoke its key. The others keep working.
@@ -92,7 +92,7 @@ curl "$OPENSMS_URL/v1/messages" \
   }'
 ```
 
-- The phone sends the messages one by one, even if your system disconnects. It waits 10 seconds between them, for each SMS that the text uses. You can change it on the phone, in **Settings > Local network API > API settings**.
+- The phone sends the messages one by one, even if your system disconnects. It waits 10 seconds between them, for each SMS that the text uses. You can change it on the phone, in **Settings > SIMs and sending**.
 - A list of 1,000 people takes almost 3 hours. Meanwhile, a request for one person does not wait.
 - If a number is not valid, its message is `REJECTED` and the others are sent. If none is valid, the answer is `422`.
 - A repeated number receives only one message.
@@ -112,7 +112,7 @@ Add `scheduledAt` to send the messages later, up to a year. Write the date with 
 
 - The messages are `SCHEDULED` until their date, and then `QUEUED`. Until they are sent, you can cancel them.
 - The API must be on at that time. If it is off, the messages are sent when you turn it on, even if it is much later: cancel the ones that are no longer useful.
-- While nobody uses the phone, Android can delay them, up to one hour or more. To avoid it, do not let Android optimize the battery of OpenSMS: **Settings > Local network API** has the button to open that setting.
+- While nobody uses the phone, Android can delay them, up to one hour or more. To avoid it, do not let Android optimize the battery of OpenSMS: **Settings > Connection > Battery saver** opens that setting.
 - A date that already passed answers `invalid_date`, so that a mistake with the time zone does not send the message at once.
 
 ## Follow an operation
@@ -151,13 +151,13 @@ curl "$OPENSMS_URL/v1/operations/op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b" \
 
 Android does not say that the SIM has no credit. The messages usually end as `FAILED` with `unspecified`, but some carriers accept them and never deliver them. After 3 failures in a row, OpenSMS stops using that SIM and shows a notification. Check the credit, and touch **Use it again** on the phone. The messages that failed are not sent again by themselves: retry them.
 
-The phone shows the same in **Settings > Local network API**: the totals, the operations, the messages, and the events and errors. It keeps them for 30 days, which you can change in **API settings > Keep the activity**.
+The phone shows the same in the **API** tab: the totals, the operations, the messages, and the events and errors. It keeps them for 30 days, which you can change in **Settings > Keep the activity**.
 
 ## Receive events
 
 Your system can find out what happens to each message without asking. The phone calls an address of your system, which is a webhook.
 
-1. In **API settings > Webhooks**, touch **Add a webhook** and write the address of your system.
+1. In **Settings > Notices to your systems**, touch **Add a webhook** and write the address of your system.
 2. Choose which notices it receives, and whether it is for all the messages or only for the requests that ask for it.
 3. Copy the secret. The phone shows it only once.
 
@@ -234,7 +234,7 @@ If the secret leaks, touch **New secret** on the phone and change it in your sys
 
 ## SIMs
 
-With two SIMs, the messages take turns between them, so a list takes half the time and uses the credit of both. To use only one, turn off the other in **Settings > Local network API > SIM cards**, or send `slot` in the request.
+With two SIMs, the messages take turns between them, so a list takes half the time and uses the credit of both. To use only one, turn off the other in **Settings > SIMs and sending**, or send `slot` in the request.
 
 `GET /v1/sims` answers with the SIMs of the phone:
 
@@ -267,7 +267,7 @@ With two SIMs, the messages take turns between them, so a list takes half the ti
 
 They do not need a body. If it is not possible, the answer is `409`.
 
-The phone also tries again by itself when there is no signal, up to 5 times. You can change it in **API settings**.
+The phone also tries again by itself when there is no signal, up to 5 times. You can change it in **Settings > SIMs and sending**.
 
 ## Find messages and operations
 
@@ -296,7 +296,7 @@ The lists go from the newest request to the oldest. If `pagination.nextCursor` i
 
 ## Read all the SMS of the phone
 
-By default, a system can only read the messages that were sent through the API. To read all the SMS, turn on **Allow reading all your SMS** in **API settings**. Only the phone can change it.
+By default, a system can only read the messages that were sent through the API. To read all the SMS, turn on **Read all your SMS** in **Settings > Keys and permissions**. Only the phone can change it.
 
 > Any system with an API key will be able to read private conversations and verification codes. Turn it on only if you need it.
 

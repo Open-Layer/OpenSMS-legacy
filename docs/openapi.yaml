@@ -10,7 +10,7 @@ info:
   description: |
     Send SMS through an Android phone that runs OpenSMS, from the same local network.
 
-    The phone shows its address, and the API keys, in Settings > Local network API. The API is off by default.
+    The API is off by default. In OpenSMS, the API tab shows its address, and Settings has its keys.
 
     **The API does not encrypt what it sends.** Use it only on a network that you trust, or through a VPN.
 
@@ -518,8 +518,8 @@ webhooks:
     post:
       summary: The status of a message changed
       description: |
-        The phone sends it to the addresses that the user added on the phone, in Settings > Local network API >
-        API settings > Webhooks, and to the `callbackUrl` of each request. Only for the messages of the API.
+        The phone sends it to the addresses that the user added on the phone, in Settings > Notices to
+        your systems, and to the `callbackUrl` of each request. Only for the messages of the API.
 
         - Answer with a status from `200` to `299` in less than 10 seconds. With any other answer, also a redirect,
           the phone tries again for 24 hours, with longer and longer waits.

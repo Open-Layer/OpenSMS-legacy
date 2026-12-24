@@ -1,7 +1,9 @@
 package app.opensms.feature.gateway
 
 import android.content.ClipData
+import android.os.Build
 import android.os.PersistableBundle
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,6 +27,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -32,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+/** @param detail what the number changes, if its title does not say it. */
 @Composable
 internal fun NumberDialog(
     title: String,
@@ -39,6 +43,7 @@ internal fun NumberDialog(
     range: IntRange,
     onChange: (Int) -> Unit,
     onDismiss: () -> Unit,
+    detail: String? = null,
 ) {
     // Selected, so that what the user writes replaces it.
     val text = rememberTextFieldState(value.toString(), TextRange(0, value.toString().length))
@@ -53,15 +58,18 @@ internal fun NumberDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                state = text,
-                modifier = Modifier.focusRequester(focus),
-                supportingText = { Text(stringResource(R.string.gateway_range, range.first, range.last)) },
-                isError = chosen == null,
-                inputTransformation = InputTransformation.maxLength(range.last.toString().length),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                lineLimits = TextFieldLineLimits.SingleLine,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (detail != null) Text(detail)
+                OutlinedTextField(
+                    state = text,
+                    modifier = Modifier.focusRequester(focus),
+                    supportingText = { Text(stringResource(R.string.gateway_range, range.first, range.last)) },
+                    isError = chosen == null,
+                    inputTransformation = InputTransformation.maxLength(range.last.toString().length),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                )
+            }
         },
         confirmButton = {
             TextButton(
@@ -201,6 +209,23 @@ private fun SecretDialog(
             }
         },
     )
+}
+
+/** @param label what it is, for Android. */
+@Composable
+internal fun rememberCopy(label: String): (String) -> Unit {
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return { text ->
+        scope.launch {
+            clipboard.copy(label, text)
+            // Android 13 and later already show what was copied.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                Toast.makeText(context, R.string.gateway_copied, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 }
 
 /** @param secret whether Android has to hide it in the preview of what the user copied. */

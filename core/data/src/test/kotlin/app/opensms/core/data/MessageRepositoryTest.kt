@@ -138,6 +138,21 @@ class MessageRepositoryTest {
         }
 
     @Test
+    fun `the messages of the API can be filtered by one or several statuses`() =
+        runTest {
+            sendWithApi(ANA, LUIS)
+            val operations = repositories.operations
+            val sent = operations.message("a")!!.record.status
+            val others = MessageStatus.entries.toSet() - sent
+
+            assertEquals(2, operations.count(MessageFilter()))
+            assertEquals(2, operations.count(MessageFilter(statuses = setOf(sent))))
+            assertEquals(2, operations.messages(MessageFilter(statuses = setOf(sent, others.first())), null, 10).size)
+            assertEquals(0, operations.count(MessageFilter(statuses = others)))
+            assertEquals(emptyList<Any>(), operations.messages(MessageFilter(statuses = others), null, 10))
+        }
+
+    @Test
     fun `an MMS with the same identifier as an SMS is not confused with it`() =
         runTest {
             val sms = addOutgoing("a", ANA)

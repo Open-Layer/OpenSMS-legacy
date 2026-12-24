@@ -1,11 +1,7 @@
 package app.opensms.feature.gateway
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,21 +53,26 @@ private fun WebhooksLayout(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Page(stringResource(R.string.gateway_webhooks), onBack, modifier) { padding ->
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
-            if (webhooks == null) return@Column
+    Page(stringResource(R.string.gateway_notices), onBack, modifier) { padding ->
+        PageColumn(padding) {
+            if (webhooks == null) return@PageColumn
             Message(stringResource(R.string.gateway_webhooks_explanation))
-            TextButton(onClick = { onEdit(null) }, Modifier.padding(horizontal = 4.dp)) {
-                Text(stringResource(R.string.gateway_webhook_create))
-            }
             webhooks.forEach { key(it.webhook.id) { Webhook(it, actions, onEdit) } }
-            if (webhooks.isNotEmpty()) {
-                Section(stringResource(R.string.gateway_deliveries))
+            Group {
                 Option(
-                    title = stringResource(R.string.gateway_deliveries_open),
-                    detail = stringResource(R.string.gateway_deliveries_detail),
-                    onClick = onLog,
+                    title = stringResource(R.string.gateway_webhook_create),
+                    onClick = { onEdit(null) },
+                    icon = R.drawable.ic_gateway_add,
+                    accent = true,
                 )
+                if (webhooks.isNotEmpty()) {
+                    Option(
+                        title = stringResource(R.string.gateway_deliveries),
+                        onClick = onLog,
+                        detail = stringResource(R.string.gateway_deliveries_detail),
+                        icon = R.drawable.ic_gateway_list,
+                    )
+                }
             }
         }
     }
@@ -87,28 +88,31 @@ private fun Webhook(
 ) {
     val webhook = state.webhook
     var dialog by rememberSaveable { mutableStateOf<WebhookDialog?>(null) }
-    Section(webhook.host())
-    Detail(R.string.gateway_address, webhook.url)
-    Detail(
-        R.string.gateway_webhook_receives,
-        stringResource(if (webhook.always) R.string.gateway_webhook_always else R.string.gateway_webhook_requested),
-    )
-    val events = webhook.chosen.size
-    val all = WebhookEvent.entries.size
-    Detail(R.string.gateway_webhook_events, stringResource(R.string.gateway_webhook_events_count, events, all))
-    state.summary?.let { Summary(it) }
-    SwitchOption(
-        title = stringResource(R.string.gateway_webhook_enabled),
-        detail = stringResource(R.string.gateway_webhook_enabled_detail),
-        checked = webhook.enabled,
-        onChange = { actions.enable(webhook.id, it) },
-    )
-    Row(Modifier.padding(horizontal = 4.dp)) {
-        TextButton(onClick = { onEdit(webhook.id) }) { Text(stringResource(R.string.gateway_webhook_edit)) }
-        TextButton(onClick = { dialog = WebhookDialog.SECRET }) { Text(stringResource(R.string.gateway_secret_new)) }
-        TextButton(
-            onClick = { dialog = WebhookDialog.DELETE },
-        ) { Text(stringResource(R.string.gateway_webhook_delete)) }
+    val receives = if (webhook.always) R.string.gateway_webhook_always else R.string.gateway_webhook_requested
+    val events = stringResource(R.string.gateway_webhook_events_count, webhook.chosen.size, WebhookEvent.entries.size)
+    Group(webhook.host()) {
+        SwitchOption(
+            title = stringResource(R.string.gateway_webhook_enabled),
+            detail = stringResource(R.string.gateway_webhook_enabled_detail),
+            checked = webhook.enabled,
+            onChange = { actions.enable(webhook.id, it) },
+            icon = R.drawable.ic_gateway_webhook,
+        )
+        Details {
+            Detail(R.string.gateway_address, webhook.url)
+            Detail(R.string.gateway_webhook_receives, stringResource(receives))
+            Detail(R.string.gateway_webhook_events, events)
+            state.summary?.let { Summary(it) }
+            FlowRow(Modifier.padding(horizontal = 4.dp)) {
+                TextButton(onClick = { onEdit(webhook.id) }) { Text(stringResource(R.string.gateway_webhook_edit)) }
+                TextButton(onClick = { dialog = WebhookDialog.SECRET }) {
+                    Text(stringResource(R.string.gateway_secret_new))
+                }
+                TextButton(onClick = { dialog = WebhookDialog.DELETE }) {
+                    Text(stringResource(R.string.gateway_webhook_delete))
+                }
+            }
+        }
     }
     dialog?.let { Confirmation(it, webhook, actions, onDismiss = { dialog = null }) }
 }
@@ -117,10 +121,17 @@ private fun Webhook(
 private fun Summary(summary: WebhookSummary) {
     summary.lastDelivery?.let { Detail(R.string.gateway_webhook_last, dateOf(it)) }
     if (summary.waiting > 0) {
-        Message(pluralStringResource(R.plurals.gateway_webhook_waiting, summary.waiting, summary.waiting))
+        Message(
+            text = pluralStringResource(R.plurals.gateway_webhook_waiting, summary.waiting, summary.waiting),
+            indent = 16.dp,
+        )
     }
     if (summary.failed > 0) {
-        Message(pluralStringResource(R.plurals.gateway_webhook_failed, summary.failed, summary.failed), error = true)
+        Message(
+            text = pluralStringResource(R.plurals.gateway_webhook_failed, summary.failed, summary.failed),
+            error = true,
+            indent = 16.dp,
+        )
     }
 }
 

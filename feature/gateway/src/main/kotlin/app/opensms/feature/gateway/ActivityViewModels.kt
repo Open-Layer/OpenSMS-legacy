@@ -13,11 +13,8 @@ import app.opensms.core.data.MessageFilter
 import app.opensms.core.data.Operation
 import app.opensms.core.data.OperationFilter
 import app.opensms.core.data.Operations
-import app.opensms.core.data.SimSummary
 import app.opensms.core.messaging.ApiMessages
-import app.opensms.core.messaging.SimPool
 import app.opensms.core.model.MessageStats
-import app.opensms.core.model.MessageStatus
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -31,7 +28,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -68,14 +64,8 @@ internal class DashboardViewModel
     @Inject
     constructor(
         operations: Operations,
-        gateway: Gateway,
-        settings: GatewaySettings,
-        pool: SimPool,
     ) : ViewModel() {
-        val status: StateFlow<GatewayStatus> = gateway.status
-        val options: StateFlow<GatewayOptions?> = settings.options.whileVisible(this)
         val stats: StateFlow<MessageStats?> = operations.read { operations.stats() }.whileVisible(this)
-        val sims: StateFlow<List<SimSummary>?> = pool.summaries.onStart { pool.all() }.whileVisible(this)
     }
 
 @HiltViewModel
@@ -124,27 +114,28 @@ internal class OperationViewModel
 internal class MessagesViewModel
     @AssistedInject
     constructor(
-        @Assisted initial: MessageStatus?,
+        @Assisted initial: MessageGroup?,
         operations: Operations,
     ) : ViewModel() {
         val size = ListSize()
-        private val _status = MutableStateFlow(initial)
+        private val _group = MutableStateFlow(initial)
 
         /** The only ones to show, or `null` for all of them. */
-        val status: StateFlow<MessageStatus?> = _status
+        val group: StateFlow<MessageGroup?> = _group
         val list: StateFlow<List<ApiMessage>?> =
             operations
-                .read(combine(_status, size.limit, ::Pair)) { (status, limit) ->
-                    operations.messages(MessageFilter(status = status), after = null, limit)
+                .read(combine(_group, size.limit, ::Pair)) { (group, limit) ->
+                    val filter = group?.let { MessageFilter(statuses = it.statuses) } ?: MessageFilter()
+                    operations.messages(filter, after = null, limit)
                 }.whileVisible(this)
 
-        fun show(status: MessageStatus?) {
-            _status.value = status
+        fun show(group: MessageGroup?) {
+            _group.value = group
         }
 
         @AssistedFactory
         interface Factory {
-            fun create(initial: MessageStatus?): MessagesViewModel
+            fun create(initial: MessageGroup?): MessagesViewModel
         }
     }
 

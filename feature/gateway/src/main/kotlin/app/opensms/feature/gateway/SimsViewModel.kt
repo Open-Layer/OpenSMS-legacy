@@ -3,15 +3,11 @@ package app.opensms.feature.gateway
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.opensms.core.data.SimSummary
-import app.opensms.core.messaging.SendingOptions
 import app.opensms.core.messaging.SendingSettings
 import app.opensms.core.messaging.SimPool
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -43,11 +39,6 @@ internal class SimsViewModel
         SimActions {
         /** It reads the phone first, because the API may have been off until now. */
         val sims: StateFlow<List<SimSummary>?> = pool.summaries.onStart { pool.all() }.whileVisible(this)
-
-        val wait: StateFlow<Int> =
-            settings.options
-                .map { it.simWait }
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), SendingOptions().simWait)
 
         override fun enable(
             slot: Int,

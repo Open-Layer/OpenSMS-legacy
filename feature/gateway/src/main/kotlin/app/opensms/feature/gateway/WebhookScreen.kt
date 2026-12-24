@@ -54,7 +54,8 @@ fun WebhookScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .imePadding()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp),
         ) {
             if (id == null || webhook != null) Form(webhook, viewModel::save)
         }
@@ -86,20 +87,23 @@ private fun Form(
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
         lineLimits = TextFieldLineLimits.SingleLine,
     )
-    SwitchOption(
-        title = stringResource(R.string.gateway_webhook_all),
-        detail = stringResource(R.string.gateway_webhook_all_detail),
-        checked = always,
-        onChange = { always = it },
-    )
-    Section(stringResource(R.string.gateway_webhook_events))
-    WebhookEvent.entries.forEach { event ->
+    Group {
         SwitchOption(
-            title = stringResource(event.title()),
-            detail = event.code,
-            checked = event in draft.events,
-            onChange = { on -> events = (if (on) draft.events + event else draft.events - event).toText() },
+            title = stringResource(R.string.gateway_webhook_all),
+            detail = stringResource(R.string.gateway_webhook_all_detail),
+            checked = always,
+            onChange = { always = it },
         )
+    }
+    Group(stringResource(R.string.gateway_webhook_events)) {
+        WebhookEvent.entries.forEach { event ->
+            SwitchOption(
+                title = stringResource(event.title()),
+                detail = event.code,
+                checked = event in draft.events,
+                onChange = { on -> events = (if (on) draft.events + event else draft.events - event).toText() },
+            )
+        }
     }
     if (draft.events.isEmpty()) Message(stringResource(R.string.gateway_webhook_no_events), error = true)
     Button(

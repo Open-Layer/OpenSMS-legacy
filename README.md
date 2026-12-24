@@ -12,7 +12,7 @@ Open-source messaging app for Android that also works as an SMS and MMS gateway 
 
 ## Use the API
 
-In the app, open Settings > Local network API > API settings and turn it on. The phone shows its address, and an API key, only once.
+In the app, open Settings and turn on **Use the API**. The phone shows an API key, only once, and the API tab shows its address.
 
 ```bash
 curl http://192.168.1.20:8080/v1/messages \
