@@ -12,6 +12,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.opensms.BuildConfig
 import app.opensms.core.model.MessageStatus
+import app.opensms.feature.gateway.ApiDocsScreen
 import app.opensms.feature.gateway.DashboardLinks
 import app.opensms.feature.gateway.DashboardScreen
 import app.opensms.feature.gateway.DeliveriesScreen
@@ -109,6 +110,8 @@ private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) 
             override fun openEvents() = backStack.open(Events)
 
             override fun openSims() = backStack.open(Sims)
+
+            override fun openDocs() = backStack.open(ApiDocs)
         }
     val openMessage = { id: String -> backStack.open(ApiMessage(id)) }
     entry<Gateway> { DashboardScreen(links, onBack = backStack::close) }
@@ -136,6 +139,7 @@ private fun EntryProviderScope<NavKey>.gateway(backStack: NavBackStack<NavKey>) 
     entry<ApiMessages> { MessagesScreen(it.status, onOpen = openMessage, onBack = backStack::close) }
     entry<ApiMessage> { MessageScreen(it.id, onBack = backStack::close) }
     entry<Sims> { SimsScreen(onBack = backStack::close) }
+    entry<ApiDocs> { ApiDocsScreen(onBack = backStack::close) }
     entry<Events> { EventsScreen(onOpen = openMessage, onBack = backStack::close) }
 }
 

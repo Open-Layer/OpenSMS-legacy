@@ -36,6 +36,14 @@ class Contract {
             .list("enum")
             .toSet()
 
+    fun fieldsOf(schema: String): Set<String> =
+        document
+            .map("components")
+            .map("schemas")
+            .map(schema)
+            .map("properties")
+            .keys
+
     /** The parameters of the address, with their examples. */
     fun queryOf(operation: String): Map<String, String> {
         val (method, path) = operation.split(" ")

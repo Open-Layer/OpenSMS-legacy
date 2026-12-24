@@ -81,6 +81,12 @@ private fun DashboardLayout(
                 detail = stringResource(R.string.gateway_events_detail),
                 onClick = links::openEvents,
             )
+            Section(stringResource(R.string.gateway_docs_help))
+            Option(
+                title = stringResource(R.string.gateway_docs),
+                detail = stringResource(R.string.gateway_docs_detail),
+                onClick = links::openDocs,
+            )
         }
     }
 }
@@ -139,6 +145,8 @@ private fun DashboardPreview() {
             override fun openEvents() = Unit
 
             override fun openSims() = Unit
+
+            override fun openDocs() = Unit
         }
     MaterialTheme {
         DashboardLayout(

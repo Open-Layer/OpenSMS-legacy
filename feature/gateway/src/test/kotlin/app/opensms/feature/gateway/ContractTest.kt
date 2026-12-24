@@ -185,6 +185,8 @@ class ContractTest {
         runBlocking { gateway.webhooks.create(draft) }
         assertEquals(202, send(callback).status)
         checkDates()
+        // The one that the app shows.
+        assertEquals(202, send(SEND_EXAMPLE).status)
         assertProblem(422, "sim_not_available", send("""{"to":"+15555550101","message":"Hello","slot":2}"""))
         useSecondSim(false)
         assertProblem(422, "sim_disabled", send("""{"to":"+15555550101","message":"Hello","slot":1}"""))
