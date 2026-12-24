@@ -109,6 +109,7 @@ private fun Summary(
             LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
         }
         Detail(R.string.gateway_date, dateOf(operation.record.createdAt))
+        operation.record.scheduledAt?.let { Detail(R.string.gateway_scheduled_for, dateOf(it)) }
         operation.record.reference?.let { Detail(R.string.gateway_reference, it) }
         Detail(R.string.gateway_client, listOfNotNull(operation.record.client, key?.title()).joinToString(" · "))
         if (waiting > 0) {

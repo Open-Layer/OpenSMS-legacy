@@ -192,7 +192,7 @@ paths:
           description: |
             The phone did not accept the request: `unknown_field`, `invalid_recipient`, `no_valid_recipient`,
             `invalid_message`, `message_too_long`, `invalid_slot`, `invalid_reference`, `invalid_callback`,
-            `callback_not_allowed`, `sim_not_available`, `sim_disabled`, `emergency_number`,
+            `callback_not_allowed`, `invalid_date`, `sim_not_available`, `sim_disabled`, `emergency_number`,
             `destination_not_allowed` or `idempotency_key_reused`.
           content:
             application/problem+json:
@@ -833,6 +833,15 @@ components:
             Where to receive the events of these messages. The user must have added this address to the webhooks of the
             phone, or one that contains it: with `https://example.com/sms`, the address
             `https://example.com/sms/orders?id=7` is also valid.
+        scheduledAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When to send the messages, with the time zone: `2026-01-31T18:00:00Z` or `2026-01-31T12:00:00-06:00`. At most
+            a year later. A date that already passed on the clock of the phone is an error.
+
+            The phone never sends them before. It can send them later if the API is off, the SIM is not ready, or Android
+            saves battery.
     OperationStatus:
       type: string
       enum:
@@ -989,6 +998,7 @@ components:
         - status
         - reference
         - stats
+        - scheduledAt
         - createdAt
         - updatedAt
       properties:
@@ -1000,6 +1010,11 @@ components:
           type: [string, "null"]
         stats:
           $ref: "#/components/schemas/Stats"
+        scheduledAt:
+          type: [string, "null"]
+          format: date-time
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+          description: The date of the request, if it had one.
         createdAt:
           type: string
           format: date-time
@@ -1413,6 +1428,7 @@ components:
             - idempotency_key_reused
             - internal_error
             - invalid_callback
+            - invalid_date
             - invalid_idempotency_key
             - invalid_json
             - invalid_message

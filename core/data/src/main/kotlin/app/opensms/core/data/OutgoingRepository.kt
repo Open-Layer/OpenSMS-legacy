@@ -69,7 +69,13 @@ class OutgoingRepository
         /** @return when the next queued message that these SIMs can send has to be sent, if any. */
         suspend fun nextAttempt(ready: Senders): Long? = dao.nextAttempt(ready.any, ready.slots)
 
-        /** @return whether some message of the API has not been sent yet. */
+        /** The scheduled messages whose date arrived can be sent. */
+        suspend fun queueScheduled(time: Long) = dao.queueScheduled(time)
+
+        /** @return the next date of the scheduled messages, if any. */
+        suspend fun nextScheduled(): Long? = dao.nextScheduled()
+
+        /** @return whether some message of the API can be sent, and has not been sent yet. */
         suspend fun hasWaiting(): Boolean = dao.hasWaiting()
 
         /**

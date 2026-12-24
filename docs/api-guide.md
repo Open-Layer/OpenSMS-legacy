@@ -57,6 +57,7 @@ curl "$OPENSMS_URL/v1/messages" \
 | `slot` | Optional. The slot of the SIM, from 0. Without it, the SIMs take turns. |
 | `reference` | Optional. What your system uses to find the operation later. |
 | `callbackUrl` | Optional. Where to receive the events of these messages. See [Receive events](#receive-events). |
+| `scheduledAt` | Optional. When to send the messages. See [Schedule a message](#schedule-a-message). |
 
 The phone stores the request and answers `202`:
 
@@ -97,6 +98,23 @@ curl "$OPENSMS_URL/v1/messages" \
 - A repeated number receives only one message.
 - If you turn off the API, the messages wait until you turn it on.
 
+## Schedule a message
+
+Add `scheduledAt` to send the messages later, up to a year. Write the date with its time zone, such as `2026-01-31T12:00:00-06:00`, or in UTC, such as `2026-01-31T18:00:00Z`:
+
+```json
+{
+  "to": "+15555550100",
+  "message": "Your appointment is tomorrow at 9",
+  "scheduledAt": "2026-01-31T18:00:00Z"
+}
+```
+
+- The messages are `SCHEDULED` until their date, and then `QUEUED`. Until they are sent, you can cancel them.
+- The API must be on at that time. If it is off, the messages are sent when you turn it on, even if it is much later: cancel the ones that are no longer useful.
+- While nobody uses the phone, Android can delay them, up to one hour or more. To avoid it, do not let Android optimize the battery of OpenSMS: **Settings > Local network API** has the button to open that setting.
+- A date that already passed answers `invalid_date`, so that a mistake with the time zone does not send the message at once.
+
 ## Follow an operation
 
 ```bash
@@ -108,7 +126,8 @@ curl "$OPENSMS_URL/v1/operations/op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b" \
 
 | `status` of the operation | Meaning |
 |---|---|
-| `SCHEDULED`, `QUEUED` | No message has been sent yet. |
+| `SCHEDULED` | Its messages wait for their date. |
+| `QUEUED` | No message has been sent yet. |
 | `PROCESSING` | Some messages do not have a result yet. |
 | `COMPLETED` | All were sent. |
 | `PARTIALLY_COMPLETED` | It finished, but only some were sent, or some are not confirmed. |
@@ -119,6 +138,7 @@ curl "$OPENSMS_URL/v1/operations/op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b" \
 
 | `status` of the message | Meaning | What to do |
 |---|---|---|
+| `SCHEDULED` | It waits for its date. | Wait. |
 | `QUEUED` | The phone will send it. If `errorCode` has a value, an attempt failed and there will be another one. | Wait. |
 | `PROCESSING`, `SUBMITTED` | Android has it, without a result yet. | Wait. |
 | `SENT` | The network accepted it. | Nothing. It changes to `DELIVERED` only if the carrier reports it. |
@@ -316,6 +336,7 @@ They have the format of [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Use 
 | 409 | `not_cancelable`, `not_retryable` | Read the message again: its status changed. |
 | 413 | `request_too_large` | Divide the list. A request can have 1 MiB, about 60,000 numbers. |
 | 422 | `invalid_recipient`, `invalid_message`, `message_too_long` and others | Correct the request. |
+| 422 | `invalid_date` | Use a date of the next 12 months, with its time zone. Check the clock of the phone. |
 | 422 | `callback_not_allowed` | Add the address to the webhooks of the phone. |
 | 429 | `too_many_requests`, `too_many_failed_attempts` | Wait for the seconds of `Retry-After`. |
 | 503 | `phone_not_ready` | Repeat the request with the same key. OpenSMS must be the default messaging app. |

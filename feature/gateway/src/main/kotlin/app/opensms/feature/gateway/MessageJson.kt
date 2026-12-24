@@ -33,6 +33,7 @@ internal fun Operation.toJson() =
         put("status", stats.toStatus().name)
         put("reference", record.reference)
         put("stats", stats.toJson())
+        put("scheduledAt", record.scheduledAt?.toText())
         put("createdAt", record.createdAt.toText())
         put("updatedAt", updatedAt.toText())
     }

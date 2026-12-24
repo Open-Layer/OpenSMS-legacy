@@ -47,15 +47,15 @@ internal class ApiQuery(
             reference = read(REFERENCE, "a reference", ::text),
             status = status(),
             slot = read(SLOT, "the number of a slot", String::toIntOrNull),
-            sentSince = read(SENT_SINCE, DATE, ::date),
-            sentBefore = read(SENT_BEFORE, DATE, ::date),
+            sentSince = read(SENT_SINCE, DATE, ::parseDate),
+            sentBefore = read(SENT_BEFORE, DATE, ::parseDate),
         )
 
     fun operations() =
         OperationFilter(
             reference = read(REFERENCE, "a reference", ::text),
-            since = read(SINCE, DATE, ::date),
-            before = read(BEFORE, DATE, ::date),
+            since = read(SINCE, DATE, ::parseDate),
+            before = read(BEFORE, DATE, ::parseDate),
         )
 
     fun history(conversationId: Long) =
@@ -63,8 +63,8 @@ internal class ApiQuery(
             conversationId = conversationId,
             incoming = read(DIRECTION, DIRECTIONS.keys.joinToString(" or "), DIRECTIONS::get),
             status = status(),
-            since = read(SINCE, DATE, ::date),
-            before = read(BEFORE, DATE, ::date),
+            since = read(SINCE, DATE, ::parseDate),
+            before = read(BEFORE, DATE, ::parseDate),
         )
 
     private fun status(): MessageStatus? = read(STATUS, STATUSES.keys.joinToString(" or "), STATUSES::get)
@@ -95,7 +95,7 @@ internal class ApiQuery(
         val HISTORY = PAGE + setOf(DIRECTION, STATUS, SINCE, BEFORE)
 
         private const val NEXT = "the \"nextCursor\" of another answer"
-        private const val DATE = "a date such as 2026-01-31T18:00:00Z"
+        private const val DATE = "a date such as $DATE_EXAMPLE"
         private const val DEFAULT_LIMIT = 50
         private val LIMITS = 1..100
         private val DIRECTIONS = mapOf("incoming" to true, "outgoing" to false)
@@ -119,13 +119,19 @@ internal class ApiQuery(
 
         private fun text(value: String): String? = value.ifBlank { null }
 
-        private fun date(text: String): Long? =
-            try {
-                OffsetDateTime.parse(text).toInstant().toEpochMilli()
-            } catch (_: DateTimeException) {
-                null
-            }
-
         private fun invalid(title: String) = Problem(HttpStatusCode.BadRequest, "invalid_parameter", title)
     }
 }
+
+internal const val DATE_EXAMPLE = "2026-01-31T18:00:00Z"
+
+/** @return the milliseconds of a date of RFC 3339, or `null` if it is not one, or does not say its time zone. */
+internal fun parseDate(text: String): Long? =
+    try {
+        OffsetDateTime.parse(text).toInstant().toEpochMilli()
+    } catch (_: DateTimeException) {
+        null
+    } catch (_: ArithmeticException) {
+        // Its year has too many digits.
+        null
+    }

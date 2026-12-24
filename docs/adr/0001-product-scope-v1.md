@@ -38,4 +38,4 @@ Work follows three internal milestones: SMS messaging, then the gateway, then MM
 
 ## Supersedes / Superseded by
 
-None.
+[ADR 0020](0020-operations-and-bulk-sending.md) adds the bulk sending, and [ADR 0024](0024-scheduled-sending.md) the scheduled messages.

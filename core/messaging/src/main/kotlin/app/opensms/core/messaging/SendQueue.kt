@@ -130,13 +130,14 @@ class SendQueue
                 apiOpen = true
                 try {
                     while (true) {
-                        val wait = step()
+                        val pause = step()?.also(timer::keepAwake)
+                        // If the phone sleeps, the alarm covers the other waits.
+                        val scheduled = messages.nextScheduled()?.minus(timer.now)
+                        val wait = listOfNotNull(pause, scheduled).minOrNull()
                         if (wait == null) {
-                            // The alarm covers the long waits.
                             wakeUps.receive()
                         } else {
-                            timer.keepAwake(wait)
-                            withTimeoutOrNull(wait) { wakeUps.receive() }
+                            withTimeoutOrNull(wait.coerceAtLeast(SHORTEST_WAIT)) { wakeUps.receive() }
                         }
                     }
                 } finally {
@@ -203,6 +204,7 @@ class SendQueue
 
         private suspend fun advance() {
             closeExpired()
+            messages.queueScheduled(timer.now)
             if (allowed) {
                 prepareOnce()
                 messages.storePending(timer.now)
@@ -340,7 +342,13 @@ class SendQueue
                     if (apiOpen && messages.hasWaiting()) timer.now + SIM_CHECK else null,
                 )
             // A message can still be due if the store failed, so the alarm is never immediate.
-            timer.setAlarm(times.minOrNull()?.coerceAtLeast(timer.now + MINUTE))
+            val next = times.minOrNull()?.coerceAtLeast(timer.now + MINUTE)
+            val scheduled = messages.nextScheduled()
+            if (scheduled != null && (next == null || scheduled <= next)) {
+                timer.setAlarm(scheduled, exact = true)
+            } else {
+                timer.setAlarm(next)
+            }
         }
 
         /** Closing a screen must not interrupt a message that is being sent. */

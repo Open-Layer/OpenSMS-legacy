@@ -21,6 +21,7 @@ import javax.inject.Inject
  * @property keyHash hash of the `Idempotency-Key`, while it is valid.
  * @property contentHash what the client asked for, to know if another request with the same key is the same.
  * @property callbackUrl where the client wants to receive the events of its messages.
+ * @property scheduledAt when the client wants to send its messages, if it is not immediately.
  * @property completedAt when all its messages had a result, if the webhooks already know it.
  */
 @Entity(tableName = "operations", indices = [Index("keyHash", unique = true), Index("createdAt", "id")])
@@ -34,6 +35,7 @@ data class OperationRecord(
     val keyHash: String? = null,
     val contentHash: String? = null,
     val callbackUrl: String? = null,
+    val scheduledAt: Long? = null,
     val completedAt: Long? = null,
     val createdAt: Long,
 ) {

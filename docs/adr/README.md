@@ -44,7 +44,7 @@ Link related ADRs when applicable.
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0001](0001-product-scope-v1.md) | Product scope and v1 feature set | Accepted |
+| [0001](0001-product-scope-v1.md) | Product scope and v1 feature set | Accepted, partly superseded by 0020 and 0024 |
 | [0002](0002-license-and-reference-policy.md) | License and policy for GPL references | Accepted |
 | [0003](0003-android-technology-stack.md) | Android technology stack | Accepted |
 | [0004](0004-application-architecture.md) | Application architecture and module boundaries | Accepted |
@@ -67,3 +67,4 @@ Link related ADRs when applicable.
 | [0021](0021-sim-selection.md) | SIM selection | Accepted |
 | [0022](0022-api-keys-and-retention.md) | API keys, request limit and retention | Accepted |
 | [0023](0023-webhooks-of-the-messages.md) | Webhooks of the messages | Accepted |
+| [0024](0024-scheduled-sending.md) | Scheduled sending | Accepted |

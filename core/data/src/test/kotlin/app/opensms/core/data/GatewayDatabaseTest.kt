@@ -173,6 +173,21 @@ class GatewayDatabaseTest {
             database.close()
         }
 
+    @Test
+    fun `the operations are still there after adding the dates`() =
+        runTest {
+            create(version = 6) {
+                execSQL(
+                    "INSERT INTO operations (id, text, client, callbackUrl, createdAt) VALUES ('op', 'a', 'x', 'u', 1)",
+                )
+            }
+
+            open { _, operations ->
+                val operation = checkNotNull(operations.find("op"))
+                assertEquals(listOf("a", "u", null), operation.run { listOf(text, callbackUrl, scheduledAt) })
+            }
+        }
+
     private fun file(name: String) = application.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     private suspend fun open(block: suspend GatewayDatabase.(MessageDao, OperationDao) -> Unit) {

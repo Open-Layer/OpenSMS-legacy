@@ -184,6 +184,7 @@ class ContractTest {
         val draft = WebhookDraft("https://example.com/sms", WebhookEvent.entries.toSet(), always = false)
         runBlocking { gateway.webhooks.create(draft) }
         assertEquals(202, send(callback).status)
+        checkDates()
         assertProblem(422, "sim_not_available", send("""{"to":"+15555550101","message":"Hello","slot":2}"""))
         useSecondSim(false)
         assertProblem(422, "sim_disabled", send("""{"to":"+15555550101","message":"Hello","slot":1}"""))
@@ -198,6 +199,19 @@ class ContractTest {
         messaging.loseRole()
         assertProblem(503, "phone_not_ready", send(message))
         messaging.holdRole()
+    }
+
+    private fun checkDates() {
+        fun body(date: String) = """{"to":"+15555550101","message":"Later","scheduledAt":$date}"""
+        // The third one does not say its time zone, and the last two are not of this year.
+        listOf("1", "\"tomorrow\"", "\"2026-01-02T00:00:00\"", "\"2025-12-31T23:00:00Z\"", "\"2027-06-01T00:00:00Z\"")
+            .forEach { assertProblem(422, "invalid_date", send(body(it))) }
+        val receipt = send(body("\"2026-01-02T00:00:00-06:00\"")).json()
+        assertEquals("SCHEDULED", receipt.text("status"))
+        val operation = call("GET /v1/operations/{id}", id = receipt.text("operationId")).json()
+        assertEquals("2026-01-02T06:00:00.000Z", operation.text("scheduledAt"))
+        assertEquals("1", operation.getValue("stats").jsonObject.text("scheduled"))
+        assertEquals(200, call("POST /v1/operations/{id}/cancel", id = receipt.text("operationId")).status)
     }
 
     private fun checkLists() {

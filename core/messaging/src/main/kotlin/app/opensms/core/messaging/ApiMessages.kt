@@ -28,11 +28,13 @@ class ApiClient(
  * @property simSlot `null` so that OpenSMS chooses the SIM.
  * @property reference what the client uses to recognize the request.
  * @property callbackUrl where the client wants to receive the events of its messages.
+ * @property scheduledAt when to send them, or `null` to do it now.
  */
 class SendOptions(
     val simSlot: Int? = null,
     val reference: String? = null,
     val callbackUrl: String? = null,
+    val scheduledAt: Long? = null,
 )
 
 /**
@@ -69,6 +71,9 @@ sealed interface SendResult {
 
         /** The user did not authorize the address for the events. */
         CALLBACK_NOT_ALLOWED,
+
+        /** The date already passed, or is too far. */
+        INVALID_DATE,
 
         /** The text does not fit in one message. */
         TOO_MANY_PARTS,
@@ -168,6 +173,10 @@ class ApiMessages
                     SendResult.Rejected.CALLBACK_NOT_ALLOWED
                 }
 
+                request.options.scheduledAt?.let { it in dates() } == false -> {
+                    SendResult.Rejected.INVALID_DATE
+                }
+
                 segments > MAX_PARTS -> {
                     SendResult.Rejected.TOO_MANY_PARTS
                 }
@@ -181,6 +190,12 @@ class ApiMessages
                 }
             }
         }
+
+        /**
+         * A date of the past is almost always a mistake, for example with the time zone, and the message cannot be
+         * unsent. The clock of the client can be a bit slow.
+         */
+        private fun dates(): LongRange = clock.millis().let { it - CLOCK_MARGIN..it + LAST_DATE }
 
         /** A SIM without signal can send later, so its messages wait. */
         private fun problem(sim: SimRecord?): SendResult.Rejected? =
@@ -206,9 +221,11 @@ class ApiMessages
                     keyHash = request.keyHash(),
                     contentHash = request.contentHash(),
                     callbackUrl = request.options.callbackUrl,
+                    scheduledAt = request.options.scheduledAt,
                     createdAt = clock.millis(),
                 )
             val bulk = recipients.count { it.problem == null } > 1
+            val accepted = if (operation.scheduledAt == null) MessageStatus.QUEUED else MessageStatus.SCHEDULED
             val messages =
                 recipients.map {
                     MessageRecord(
@@ -216,11 +233,12 @@ class ApiMessages
                         operationId = operation.id,
                         number = it.number,
                         requestedSlot = request.options.simSlot,
-                        status = if (it.problem == null) MessageStatus.QUEUED else MessageStatus.REJECTED,
+                        status = if (it.problem == null) accepted else MessageStatus.REJECTED,
                         failure = it.problem,
                         segments = segments,
                         bulk = bulk,
                         createdAt = operation.createdAt,
+                        nextAttemptAt = operation.scheduledAt ?: operation.createdAt,
                     )
                 }
             val stored = if (queue.enqueue(operation, messages)) operations.find(operation.id) else null
@@ -237,5 +255,7 @@ class ApiMessages
         private companion object {
             /** Each part has its number in one byte, in 3GPP TS 23.040, section 9.2.3.24.1. */
             const val MAX_PARTS = 255
+            const val CLOCK_MARGIN = SendQueue.MINUTE
+            const val LAST_DATE = 366 * 24 * SendQueue.HOUR
         }
     }
