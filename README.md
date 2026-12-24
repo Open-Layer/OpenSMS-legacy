@@ -57,6 +57,7 @@ On Android 10, restart the phone if you update a development build that did not 
 - [API contract](docs/openapi.yaml)
 - [Architecture decisions](docs/adr/README.md)
 - [Project documentation](docs/README.md)
+- [Website](website/README.md)
 - [Contribution standards](https://github.com/Open-Layer/.github/blob/main/CONTRIBUTING.md)
 
 This project is not related to [daslearning-org/OpenSMS](https://github.com/daslearning-org/OpenSMS), which has the same name.

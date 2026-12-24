@@ -1,0 +1,673 @@
+:root {
+  color-scheme: light dark;
+  /* The colors of the icon of the app. */
+  --paper: light-dark(#eef2ee, #101814);
+  --raised: light-dark(#fafcfa, #19241e);
+  --ink: light-dark(#13211a, #e4ede7);
+  --muted: light-dark(#4a5a51, #a2b3a9);
+  --line: light-dark(#c6d1c9, #34443b);
+  --green: light-dark(#0e5c42, #7ccfa8);
+  --on-green: light-dark(#ffffff, #0b2118);
+  --band: light-dark(#13211a, #19241e);
+  --frame: light-dark(#13211a, #3b4c43);
+  --slab: 'Roboto Slab Variable', 'Roboto Slab', Rockwell, serif;
+  --mono: ui-monospace, 'Roboto Mono', Menlo, Consolas, monospace;
+  --stroke: 3px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.0625rem/1.6 system-ui, Roboto, sans-serif;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ol,
+figure,
+pre {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+dt {
+  font-family: var(--slab);
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.25rem, 1.4rem + 3.3vw, 3.75rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+h2 {
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+h3,
+dt {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+a {
+  color: var(--green);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 3px;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.wrap {
+  width: min(100% - 2.5rem, 74rem);
+  margin-inline: auto;
+}
+
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 1;
+  padding: 0.5rem 1rem;
+  background: var(--raised);
+}
+
+.skip:focus {
+  top: 1rem;
+}
+
+/* Header */
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.75rem;
+  padding-block: 1rem;
+}
+
+.top a {
+  padding-block: 0.6rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.top a:hover {
+  text-decoration: underline;
+}
+
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.top .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-right: auto;
+  font: 600 1.25rem/1 var(--slab);
+}
+
+.logo {
+  width: 2rem;
+  height: 2rem;
+}
+
+.logo circle {
+  fill: var(--green);
+}
+
+@media (max-width: 40rem) {
+  .top nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+/* Start: a message goes from a system to the phone, and leaves the local network with the SIM. */
+
+.hero {
+  display: grid;
+  gap: 3.5rem;
+  padding-block: 2.5rem 5rem;
+}
+
+.lede {
+  max-width: 34rem;
+  margin-top: 1.5rem;
+  font-size: 1.1875rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-top: 2rem;
+}
+
+/* Google does not allow changes in its badge, and asks for a quarter of its height of free space around it. */
+.badge img {
+  width: auto;
+  height: 3.5rem;
+}
+
+.route {
+  --phone: min(15rem, 62vw);
+  --pad: 1.5rem;
+  /* From the right side of the figure to the center of the phone, and the same from inside the border. */
+  --exit: 50%;
+  --exit-inside: 50%;
+}
+
+.network {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 2.25rem var(--pad) var(--pad);
+  border: var(--stroke) solid var(--ink);
+  border-radius: 2.5rem;
+}
+
+/* The opening of the network, as the one of the logo. */
+.network::after {
+  --cap: calc(var(--stroke) / 2);
+  content: '';
+  position: absolute;
+  right: calc(var(--exit-inside) - 1.75rem);
+  /* One more pixel on each side, because the border can be between two pixels. */
+  bottom: calc(var(--stroke) * -1 - 1px);
+  width: 3.5rem;
+  height: calc(var(--stroke) + 2px);
+  background:
+    radial-gradient(circle at 0 50%, var(--ink) var(--cap), transparent var(--cap)),
+    radial-gradient(circle at 100% 50%, var(--ink) var(--cap), transparent var(--cap)),
+    var(--paper);
+}
+
+.legend {
+  position: absolute;
+  top: 0;
+  left: 2rem;
+  padding-inline: 0.6rem;
+  translate: 0 -50%;
+  background: var(--paper);
+  font: 600 1rem/1.4 var(--slab);
+}
+
+.system {
+  width: 100%;
+  max-width: 24rem;
+  padding: 1rem 1.15rem;
+  border-radius: 0.75rem;
+  background: var(--raised);
+}
+
+.label {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.call {
+  margin-top: 0.35rem;
+  font: 0.9375rem/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.call b {
+  color: var(--green);
+}
+
+.said {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.phone {
+  width: 100%;
+  max-width: 20rem;
+  height: auto;
+  border: 5px solid var(--frame);
+  border-radius: 1.75rem;
+  background: var(--raised);
+}
+
+.network .phone {
+  width: var(--phone);
+}
+
+.wire {
+  position: relative;
+  display: block;
+  width: 2px;
+  background: var(--green);
+}
+
+.wire::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--green);
+  translate: -50% -50%;
+}
+
+.across {
+  height: 2.25rem;
+}
+
+.exit {
+  position: relative;
+  height: 4rem;
+}
+
+.exit .wire {
+  position: absolute;
+  top: calc(var(--pad) * -1 - var(--stroke));
+  bottom: 0;
+  right: calc(var(--exit) - 1px);
+}
+
+.exit p {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--exit) + 1.25rem);
+  translate: 0 -50%;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.arrival {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+}
+
+.arrival .label {
+  order: 1;
+}
+
+.bubble {
+  max-width: 22rem;
+  padding: 0.85rem 1.15rem;
+  border-radius: 1.4rem;
+  background: var(--green);
+  color: var(--on-green);
+}
+
+@media (min-width: 40rem) {
+  .route {
+    --pad: 2rem;
+    --exit-inside: calc(var(--pad) + var(--phone) / 2);
+    --exit: calc(var(--exit-inside) + var(--stroke));
+  }
+
+  .network {
+    grid-template-columns: 1fr clamp(2rem, 5vw, 4rem) var(--phone);
+    align-items: center;
+    padding-top: 2.5rem;
+  }
+
+  .across {
+    width: 100%;
+    height: 2px;
+  }
+
+  .across::after {
+    left: 100%;
+    top: 50%;
+  }
+
+  .arrival {
+    justify-items: end;
+  }
+}
+
+@media (min-width: 64rem) {
+  .hero {
+    grid-template-columns: 5fr 7fr;
+    align-items: center;
+    padding-block: 2rem 6rem;
+  }
+}
+
+/* The dot of the logo is the message. It moves once. */
+@media (prefers-reduced-motion: no-preference) {
+  .wire::after {
+    animation: travel 0.7s cubic-bezier(0.5, 0, 0.3, 1) 0.3s backwards;
+  }
+
+  .exit .wire::after {
+    animation-delay: 1s;
+  }
+
+  .bubble {
+    animation: arrive 0.3s ease-out 1.6s backwards;
+  }
+
+  @keyframes travel {
+    from {
+      top: 0;
+    }
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
+  }
+
+  @media (min-width: 40rem) {
+    .across::after {
+      animation-name: travel-across;
+    }
+
+    @keyframes travel-across {
+      from {
+        left: 0;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Sections */
+
+section[id] {
+  scroll-margin-top: 1.5rem;
+  padding-block: 5rem;
+}
+
+.intro {
+  max-width: 38rem;
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+.split {
+  display: grid;
+  gap: 3rem;
+  justify-items: center;
+}
+
+.split > div {
+  width: 100%;
+}
+
+.points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0 2.5rem;
+  margin-top: 2.5rem;
+}
+
+.points > div {
+  padding-block: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+.points dd {
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+
+.points + p {
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 56rem) {
+  .split {
+    grid-template-columns: 1fr 20rem;
+    align-items: center;
+    gap: 5rem;
+  }
+
+  .split.reverse {
+    grid-template-columns: 20rem 1fr;
+  }
+
+  .wide {
+    grid-template-columns: 1fr 1fr;
+    gap: 0 4rem;
+  }
+}
+
+/* The API has a dark background in both themes. */
+.band {
+  --ink: #e4ede7;
+  --muted: #a9baaf;
+  --line: #34463c;
+  --green: #7ccfa8;
+  --frame: #3b4c43;
+  --raised: light-dark(#1d2f26, #101814);
+  background: var(--band);
+  color: var(--ink);
+}
+
+.exchange {
+  display: grid;
+  gap: 2.5rem;
+  margin-block: 2.5rem 5rem;
+}
+
+.exchange > * {
+  min-width: 0;
+}
+
+.code + .code {
+  margin-top: 1.25rem;
+}
+
+.code figcaption {
+  margin-bottom: 0.5rem;
+  color: var(--muted);
+}
+
+.code pre {
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: var(--raised);
+  font: 0.8125rem/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 40rem) {
+  .code pre {
+    padding: 1.1rem 1.25rem;
+    font-size: 0.875rem;
+  }
+}
+
+.statuses {
+  margin-top: 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.statuses li {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0 0 1.75rem 2.25rem;
+}
+
+.statuses li:last-child {
+  padding-bottom: 0;
+}
+
+.statuses li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.3rem;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--green);
+  border-radius: 50%;
+}
+
+.statuses li:nth-child(n + 3)::before {
+  background: var(--green);
+}
+
+.statuses li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(0.5rem - 1px);
+  top: 1.3rem;
+  bottom: -0.3rem;
+  width: 2px;
+  background: var(--green);
+}
+
+.statuses code {
+  font: 600 1rem/1.6 var(--mono);
+}
+
+.statuses span {
+  color: var(--muted);
+}
+
+@media (min-width: 56rem) {
+  .exchange {
+    grid-template-columns: 7fr 5fr;
+    gap: 4rem;
+  }
+}
+
+.closing {
+  max-width: 44rem;
+  margin-top: 3rem;
+  font: 500 clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem) / 1.4 var(--slab);
+  text-wrap: balance;
+}
+
+/* Footer */
+
+.bottom {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.bottom > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 3rem;
+  padding-block: 2rem 3rem;
+}
+
+.bottom nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.bottom nav a {
+  padding-block: 0.4rem;
+}
+
+/* Support, privacy policy and terms */
+
+.article {
+  max-width: 46rem;
+  padding-block: 2.5rem 5rem;
+}
+
+.article h2 {
+  margin-top: 3rem;
+  font-size: 1.5rem;
+}
+
+.article h1 + p {
+  margin-top: 1.5rem;
+}
+
+.article p,
+.article ul {
+  margin: 1rem 0 0;
+}
+
+.article ul {
+  padding-left: 1.25rem;
+}
+
+.article table {
+  width: 100%;
+  margin-top: 1.25rem;
+  border-collapse: collapse;
+}
+
+.article th,
+.article td {
+  padding: 0.75rem 1.25rem 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.article td:first-child {
+  width: 45%;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.draft {
+  padding: 0.75rem 1rem;
+  border: 2px dashed var(--ink);
+  border-radius: 0.75rem;
+}
+
+.draft + h1 {
+  margin-top: 2rem;
+}

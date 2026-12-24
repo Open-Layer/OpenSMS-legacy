@@ -1,0 +1,78 @@
+---
+import '@fontsource-variable/roboto-slab/wght.css';
+import '../styles.css';
+import Logo from '../components/Logo.astro';
+import { paths, texts, type Language, type Page } from '../i18n';
+import { legal } from '../legal/settings';
+
+interface Props {
+  language: Language;
+  page: Page;
+  title: string;
+  description: string;
+}
+
+const { language, page, title, description } = Astro.props;
+const t = texts[language];
+const other: Language = language === 'en' ? 'es' : 'en';
+const home = paths.home[language];
+const address = (path: string) => new URL(path, Astro.site).href;
+const { footer, nav } = t;
+
+// Also blocks what a proxy could add to the page, such as the analytics of Cloudflare.
+// `npm run dev` needs scripts and styles inside the page.
+const security = "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'";
+---
+
+<!doctype html>
+<html lang={language}>
+  <head>
+    <meta charset="utf-8" />
+    {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={security} />}
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={address(paths[page][language])} />
+    <link rel="alternate" hreflang="en" href={address(paths[page].en)} />
+    <link rel="alternate" hreflang="es" href={address(paths[page].es)} />
+    <link rel="alternate" hreflang="x-default" href={address(paths[page].en)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OpenSMS" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={address(paths[page][language])} />
+    <meta property="og:image" content={address(`/og-${language}.png`)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a class="skip" href="#content">{t.skip}</a>
+    <header class="top wrap">
+      <a class="brand" href={home} aria-label={t.home}><Logo />OpenSMS</a>
+      <nav aria-label={nav.label}>
+        <a href={`${home}#app`}>{nav.app}</a>
+        <a href={`${home}#api`}>{nav.api}</a>
+        <a href={`${home}#limits`}>{nav.limits}</a>
+      </nav>
+      <a class="language" href={paths[page][other]} lang={other} hreflang={other}>{t.otherLanguage}</a>
+    </header>
+    <main id="content"><slot /></main>
+    <footer class="bottom">
+      <div class="wrap">
+        <p>{footer.license}</p>
+        <nav aria-label={footer.label}>
+          {[footer.code, footer.guide, footer.changes].map(({ text, url }) => <a href={url}>{text}</a>)}
+          <a href={paths.support[language]}>{t.support.title}</a>
+          {(['terms', 'privacy'] as const)
+            .filter((name) => legal[name].approved)
+            .map((name) => <a href={paths[name][language]}>{t.legal[name].title}</a>)}
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
