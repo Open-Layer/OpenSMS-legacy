@@ -79,6 +79,5 @@ history and notifies through webhooks. MMS do not exist yet.
 Still pending:
 
 - Devices and carriers for MMS validation.
-- Text of the privacy policy.
 
 Do not implement unapproved decisions.

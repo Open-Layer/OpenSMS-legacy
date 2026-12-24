@@ -1,0 +1,6 @@
+---
+import { legal } from '../legal/settings';
+---
+
+<!-- The comments prevent Cloudflare from replacing the address with a script, which the page does not allow. -->
+<Fragment set:html="<!--email_off-->" /><a href={`mailto:${legal.email}`}>{legal.email}</a><Fragment set:html="<!--/email_off-->" />

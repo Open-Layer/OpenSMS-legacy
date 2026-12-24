@@ -1,0 +1,45 @@
+---
+import Email from '../components/Email.astro';
+import Base from '../layouts/Base.astro';
+import { paths, texts, type Language } from '../i18n';
+import { Content as PrivacyEn } from '../legal/privacy.en.md';
+import { Content as PrivacyEs } from '../legal/privacy.es.md';
+import { legal } from '../legal/settings';
+import { Content as TermsEn } from '../legal/terms.en.md';
+import { Content as TermsEs } from '../legal/terms.es.md';
+
+interface Props {
+  page: 'privacy' | 'terms';
+  language: Language;
+}
+
+// The published website does not have the drafts.
+export function getStaticPaths() {
+  return (['privacy', 'terms'] as const)
+    .filter((page) => legal[page].approved || import.meta.env.DEV)
+    .flatMap((page) =>
+      (['en', 'es'] as const).map((language) => ({
+        params: { legal: paths[page][language].slice(1, -1) },
+        props: { page, language },
+      })),
+    );
+}
+
+const { page, language } = Astro.props;
+const t = texts[language].legal;
+const { title, description, contact } = t[page];
+const { approved, effective } = legal[page];
+const Text = { privacy: { en: PrivacyEn, es: PrivacyEs }, terms: { en: TermsEn, es: TermsEs } }[page][language];
+const date = effective && new Date(effective).toLocaleDateString(language, { dateStyle: 'long', timeZone: 'UTC' });
+---
+
+<Base language={language} page={page} title={`${title}, OpenSMS`} description={description}>
+  <article class="article wrap">
+    {!approved && <p class="draft">{t.draft}</p>}
+    <h1>{title}</h1>
+    {date && <p class="muted">{t.effective} {date}</p>}
+    <Text />
+    <h2>{t.contactTitle}</h2>
+    <p>{contact} {legal.email ? <Email /> : <mark>{t.pendingEmail}</mark>}</p>
+  </article>
+</Base>

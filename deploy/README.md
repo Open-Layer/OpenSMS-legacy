@@ -15,3 +15,7 @@ Before publishing deployment instructions, document and verify:
 Use documented, reproducible procedures. Do not commit real secrets, access production without authorization, or execute destructive operations without explicit approval.
 
 Do not claim that a deployment method is supported until it has been implemented and verified.
+
+## Website
+
+The [website](../website/README.md) is static. `npm ci` and `npm run build`, in `website/`, create the files to publish in `website/dist`. It is not online yet, so no hosting is verified.
