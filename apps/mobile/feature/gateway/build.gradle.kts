@@ -79,7 +79,7 @@ abstract class CopyContract : DefaultTask() {
 androidComponents.onVariants { variant ->
     val copy =
         tasks.register<CopyContract>("copy${variant.name.replaceFirstChar(Char::uppercase)}Contract") {
-            contract.set(rootProject.layout.projectDirectory.file("docs/openapi.yaml"))
+            contract.set(rootProject.layout.projectDirectory.file("../../docs/openapi.yaml"))
         }
     variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyContract::assets)
 }
@@ -87,7 +87,7 @@ androidComponents.onVariants { variant ->
 // The tests compare the server with this document.
 tasks.withType<Test>().configureEach {
     inputs
-        .file(rootProject.file("docs/openapi.yaml"))
+        .file(rootProject.file("../../docs/openapi.yaml"))
         .withPropertyName("openApi")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }

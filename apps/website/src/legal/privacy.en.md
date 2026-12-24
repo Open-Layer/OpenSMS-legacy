@@ -58,7 +58,7 @@ We do not have a copy of your data, so there is nothing to ask us to delete.
 
 ## This website
 
-It does not use cookies, analytics or forms. Cloudflare, which delivers it, and our server receive the IP address of each visitor, as happens with any website, and use it only to answer and to protect the service.
+It does not use cookies, analytics or forms. Cloudflare, which manages its address, and GitHub, which hosts it, can receive the IP address of each visitor, as happens with any website. GitHub [keeps it for security](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages). We do not receive it.
 
 ## Changes
 

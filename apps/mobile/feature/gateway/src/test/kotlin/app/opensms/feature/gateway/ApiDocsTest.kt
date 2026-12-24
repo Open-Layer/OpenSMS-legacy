@@ -48,7 +48,7 @@ class ApiDocsTest {
 
         assertTrue(application.saveContract(Uri.fromFile(target)))
 
-        assertEquals(File("../../docs/openapi.yaml").readText(), target.readText())
+        assertEquals(File("../../../../docs/openapi.yaml").readText(), target.readText())
         assertFalse(application.saveContract(Uri.fromFile(File(folder.root, "missing/contract.yaml"))))
     }
 }
