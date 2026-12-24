@@ -1,0 +1,137 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import Code from './Code.astro';
+import { texts, type Language } from '../i18n';
+
+interface Props {
+  language: Language;
+}
+
+const { language } = Astro.props;
+const t = texts[language];
+
+const files = import.meta.glob<{ default: ImageMetadata }>('../assets/*.png', { eager: true });
+const screen = (name: string) => files[`../assets/${name}-${language}.png`]!.default;
+const badge = screen('google-play');
+
+const request = `curl http://192.168.1.20:8080/v1/messages \\
+  -H "Authorization: Bearer $OPENSMS_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -H "Idempotency-Key: order-1024" \\
+  -d '{
+    "to": "+15555550104",
+    "message": "${t.route.message}"
+  }'`;
+const answer = `{
+  "operationId": "op_019be2a0f8c07d3e9a4b5c6d7e8f9a0b",
+  "status": "QUEUED",
+  "total": 1,
+  "accepted": 1,
+  "rejected": 0,
+  "createdAt": "2026-01-31T18:00:00.000Z"
+}`;
+---
+
+<Base language={language} page="home" title={t.title} description={t.description}>
+  <section class="hero wrap">
+    <div class="pitch">
+      <h1>{t.hero.title}</h1>
+      <p class="lede">{t.hero.lede}</p>
+      <div class="actions">
+        <a class="badge" href={t.hero.install.url}>
+          <img src={badge.src} width={badge.width} height={badge.height} alt={t.hero.install.text} />
+        </a>
+        <a href={t.hero.code.url}>{t.hero.code.text}</a>
+        <a href={t.hero.guide.url}>{t.hero.guide.text}</a>
+      </div>
+    </div>
+
+    <figure class="route" aria-label={t.route.label}>
+      <div class="network">
+        <p class="legend">{t.route.network}</p>
+        <div class="system">
+          <p class="label">{t.route.system}</p>
+          <p class="call"><b>POST</b> /v1/messages</p>
+          <p class="said">{t.route.message}</p>
+        </div>
+        <span class="wire across" aria-hidden="true"></span>
+        <Image
+          class="phone"
+          src={screen('list')}
+          alt={t.route.screen}
+          widths={[280, 420, 560, 840]}
+          sizes="(min-width: 60rem) 17rem, 60vw"
+          loading="eager"
+        />
+      </div>
+      <div class="exit">
+        <span class="wire down" aria-hidden="true"></span>
+        <p>{t.route.exit}</p>
+      </div>
+      <div class="arrival">
+        <p class="label">{t.route.person}</p>
+        <p class="bubble">{t.route.message}</p>
+      </div>
+    </figure>
+  </section>
+
+  <section id="app" class="wrap split">
+    <div>
+      <h2>{t.app.title}</h2>
+      <p class="intro">{t.app.intro}</p>
+      <dl class="points">
+        {t.app.points.map(({ name, detail }) => <div><dt>{name}</dt><dd>{detail}</dd></div>)}
+      </dl>
+    </div>
+    <Image
+      class="phone"
+      src={screen('chat')}
+      alt={t.app.screen}
+      widths={[320, 480, 640, 960]}
+      sizes="20rem"
+    />
+  </section>
+
+  <section id="api" class="band">
+    <div class="wrap">
+      <h2>{t.api.title}</h2>
+      <p class="intro">{t.api.intro}</p>
+      <div class="exchange">
+        <div>
+          <Code title={t.api.request} code={request} />
+          <Code title={t.api.answer} code={answer} />
+        </div>
+        <div>
+          <h3>{t.api.follow}</h3>
+          <ol class="statuses">
+            {t.api.statuses.map(({ code, detail }) => <li><code>{code}</code><span>{detail}</span></li>)}
+          </ol>
+        </div>
+      </div>
+      <div class="split reverse">
+        <Image
+          class="phone"
+          src={screen('panel')}
+          alt={t.api.screen}
+          widths={[320, 480, 640, 960]}
+          sizes="20rem"
+        />
+        <div>
+          <dl class="points">
+            {t.api.points.map(({ name, detail }) => <div><dt>{name}</dt><dd>{detail}</dd></div>)}
+          </dl>
+          <p><a href={t.api.contract.url}>{t.api.contract.text}</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="limits" class="wrap">
+    <h2>{t.limits.title}</h2>
+    <dl class="points wide">
+      {t.limits.points.map(({ name, detail }) => <div><dt>{name}</dt><dd>{detail}</dd></div>)}
+    </dl>
+    <p class="closing">{t.privacyLine}</p>
+  </section>
+</Base>
