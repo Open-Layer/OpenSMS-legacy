@@ -3,6 +3,8 @@ package app.opensms.feature.messaging
 import android.app.Application
 import android.content.ContentValues
 import android.provider.Telephony.Sms
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import app.opensms.core.data.ContactNames
 import app.opensms.core.data.ConversationSims
@@ -15,9 +17,12 @@ import app.opensms.core.model.MessageAddress
 import app.opensms.core.model.MessageStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -43,12 +48,21 @@ class MessagingViewModelsTest {
     private val messages = messaging.repositories.messages
     private val notifications =
         MessageNotifications(application, messages, names, messaging.sender)
+    private val viewModels = mutableListOf<ViewModel>()
 
     @Before
     fun setMain() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
+    /**
+     * A test can end before the work of its view models, which comes back to the main dispatcher from other threads.
+     * It must finish first, because that dispatcher cannot change while it is in use.
+     */
     @After
-    fun resetMain() = Dispatchers.resetMain()
+    fun resetMain() {
+        val work = viewModels.map { it.viewModelScope.coroutineContext.job }
+        runBlocking { work.forEach { it.cancelAndJoin() } }
+        Dispatchers.resetMain()
+    }
 
     @Test
     fun `the list shows the names of the contacts and the other numbers`() =
@@ -173,7 +187,7 @@ class MessagingViewModelsTest {
         runTest {
             contacts[ANA] = "Ana"
             contacts[LUIS] = "Luis"
-            val viewModel = NewMessageViewModel(messages, names, messaging.sender)
+            val viewModel = newMessage()
             viewModel.search("an")
 
             val found = viewModel.suggestions.first { it.isNotEmpty() }
@@ -184,7 +198,7 @@ class MessagingViewModelsTest {
     @Test
     fun `each person receives a separate message`() =
         runTest {
-            val viewModel = NewMessageViewModel(messages, names, messaging.sender)
+            val viewModel = newMessage()
 
             val failed = viewModel.send(listOf(MessageAddress(ANA), MessageAddress(LUIS)), "hello")
 
@@ -197,7 +211,7 @@ class MessagingViewModelsTest {
     fun `the user knows who did not get the message`() =
         runTest {
             messaging.loseRole()
-            val viewModel = NewMessageViewModel(messages, names, messaging.sender)
+            val viewModel = newMessage()
             val both = listOf(MessageAddress(ANA), MessageAddress(LUIS))
 
             assertEquals(both, viewModel.send(both, "hello"))
@@ -210,7 +224,7 @@ class MessagingViewModelsTest {
             contacts[ANA] = "Ana"
             insertSms(ANA, date = 1)
             insertSms(LUIS, date = 2, text = "Say hi to Ana")
-            val viewModel = SearchViewModel(messages, MessageSearch(application, names), names)
+            val viewModel = closing(SearchViewModel(messages, MessageSearch(application, names), names))
             viewModel.results.launchIn(backgroundScope)
             assertNull(viewModel.results.ready())
 
@@ -240,22 +254,31 @@ class MessagingViewModelsTest {
         }
 
     private fun conversations() =
-        ConversationsViewModel(
-            messages,
-            names,
-            ConversationDetails(names, ConversationSims(application), messaging.sender),
-            notifications,
+        closing(
+            ConversationsViewModel(
+                messages,
+                names,
+                ConversationDetails(names, ConversationSims(application), messaging.sender),
+                notifications,
+            ),
         )
 
     private fun conversation(foundSmsId: Long? = null) =
-        ConversationViewModel(
-            1,
-            foundSmsId,
-            messages,
-            names,
-            messaging.sender,
-            notifications,
+        closing(
+            ConversationViewModel(
+                1,
+                foundSmsId,
+                messages,
+                names,
+                messaging.sender,
+                notifications,
+            ),
         )
+
+    private fun newMessage() = closing(NewMessageViewModel(messages, names, messaging.sender))
+
+    /** Stops the view model at the end of the test. */
+    private fun <T : ViewModel> closing(viewModel: T): T = viewModel.also(viewModels::add)
 
     private suspend fun <T> Flow<LoadState<T>>.ready(condition: (T) -> Boolean = { true }): T =
         (first { it is LoadState.Ready && condition(it.value) } as LoadState.Ready).value
