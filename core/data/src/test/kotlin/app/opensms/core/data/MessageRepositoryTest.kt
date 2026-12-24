@@ -116,6 +116,28 @@ class MessageRepositoryTest {
         }
 
     @Test
+    fun `the API forgets the number and the text of a deleted message, and keeps the others of its request`() =
+        runTest {
+            val (deleted, other) = sendWithApi(ANA, LUIS)
+
+            messages.delete(deleted)
+
+            val (first, second) = listOf("a", "b").map { repositories.operations.message(it)!! }
+            assertEquals(listOf(null, null), listOf(first.record.number, first.text))
+            assertEquals(listOf(LUIS, "hello"), listOf(second.record.number, second.text))
+            val list = repositories.operations.messages(MessageFilter(), after = null, limit = 10)
+            assertEquals(mapOf("a" to null, "b" to "hello"), list.associate { it.record.id to it.text })
+
+            messages.delete(other)
+
+            assertNull(
+                repositories.operations
+                    .find("op")!!
+                    .record.text,
+            )
+        }
+
+    @Test
     fun `an MMS with the same identifier as an SMS is not confused with it`() =
         runTest {
             val sms = addOutgoing("a", ANA)
@@ -148,6 +170,19 @@ class MessageRepositoryTest {
         provider.failQueries = true
 
         assertThrows(IllegalStateException::class.java) { runTest { messages.conversations().first() } }
+    }
+
+    private suspend fun sendWithApi(vararg numbers: String): List<MessageId> {
+        val list =
+            numbers.mapIndexed { index, number ->
+                MessageRecord("${'a' + index}", "op", number, segments = 1, createdAt = 1)
+            }
+        repositories.outgoing.add(OperationRecord("op", "hello", client = "x", createdAt = 1), list)
+        return list.map {
+            val sent = repositories.outgoing.prepare(it, subscriptionId = null, time = 2)!!.record
+            repositories.outgoing.start(sent.copy(status = MessageStatus.SUBMITTED, attempt = 1), "attempt-${it.id}")
+            MessageId(MessageId.Type.SMS, sent.smsId!!)
+        }
     }
 
     private suspend fun addOutgoing(
