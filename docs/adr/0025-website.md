@@ -1,6 +1,6 @@
 # 0025 — Website of the project
 
-- Status: Accepted
+- Status: Accepted, partly superseded by [ADR 0028](0028-repository-layout-and-website-hosting.md)
 - Date: 2026-12-23
 - Related issue: [#48](https://github.com/Open-Layer/OpenSMS/issues/48)
 
@@ -31,4 +31,4 @@
 
 ## Supersedes / Superseded by
 
-Completes [ADR 0013](0013-distribution-and-signing.md).
+Completes [ADR 0013](0013-distribution-and-signing.md). [ADR 0028](0028-repository-layout-and-website-hosting.md) moves the website to `apps/website/` and chooses its hosting.

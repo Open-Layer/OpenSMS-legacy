@@ -7,7 +7,9 @@ This directory contains project-specific documentation.
 - [API guide](api-guide.md)
 - [API contract](openapi.yaml)
 - [Architecture decisions](adr/README.md)
-- [Deployment and operations](../deploy/README.md)
+- [Deployment and operations](deployment.md)
+- [Brand](brand/README.md)
+- [Google Play](play-store/README.md)
 - [Agent instructions](../AGENTS.md)
 - [Organization contribution standards](https://github.com/Open-Layer/.github/blob/main/CONTRIBUTING.md)
 

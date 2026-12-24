@@ -68,6 +68,7 @@ Link related ADRs when applicable.
 | [0022](0022-api-keys-and-retention.md) | API keys, request limit and retention | Accepted |
 | [0023](0023-webhooks-of-the-messages.md) | Webhooks of the messages | Accepted |
 | [0024](0024-scheduled-sending.md) | Scheduled sending | Accepted |
-| [0025](0025-website.md) | Website of the project | Accepted |
+| [0025](0025-website.md) | Website of the project | Accepted, partly superseded by 0028 |
 | [0026](0026-navigation-and-settings.md) | Main screens and settings of the app | Accepted |
 | [0027](0027-firebase-requests.md) | Requests through Firebase | Accepted |
+| [0028](0028-repository-layout-and-website-hosting.md) | Layout of the repository and hosting of the website | Accepted |

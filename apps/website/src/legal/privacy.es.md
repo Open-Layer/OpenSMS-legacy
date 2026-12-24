@@ -58,7 +58,7 @@ No tenemos una copia de tus datos, así que no hay nada que pedirnos que borremo
 
 ## Este sitio
 
-No usa cookies, analítica ni formularios. Cloudflare, que lo entrega, y nuestro servidor reciben la dirección IP de cada visitante, como pasa con cualquier sitio, y la usan solo para responder y proteger el servicio.
+No usa cookies, analítica ni formularios. Cloudflare, que administra su dirección, y GitHub, que lo aloja, pueden recibir la dirección IP de cada visitante, como pasa con cualquier sitio. GitHub [la conserva por seguridad](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) (en inglés). Nosotros no la recibimos.
 
 ## Cambios
 

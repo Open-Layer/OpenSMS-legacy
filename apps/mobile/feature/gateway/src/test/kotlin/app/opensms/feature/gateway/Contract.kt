@@ -7,7 +7,7 @@ import java.io.File
 
 /** The document of the API. It supports only the part of OpenAPI that the document uses. */
 class Contract {
-    private val document = Yaml().load<Map<String, Any?>>(File("../../docs/openapi.yaml").readText())
+    private val document = Yaml().load<Map<String, Any?>>(File("../../../../docs/openapi.yaml").readText())
 
     /** Each operation with each one of its answers. For example, "GET /v1/sims 200". */
     val answers: Set<String> =

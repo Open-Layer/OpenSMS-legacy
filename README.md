@@ -35,7 +35,11 @@ curl http://192.168.1.20:8080/v1/messages \
 
 ## Build
 
-You need JDK 17 and the Android SDK with platform 37.0.
+You need JDK 17 and the Android SDK with platform 37.0. The project of Android is in `apps/mobile/`:
+
+```bash
+cd apps/mobile
+```
 
 ```bash
 ./gradlew assembleDebug
@@ -55,12 +59,22 @@ The app can already replace the default messaging app for SMS, but MMS are lost.
 
 On Android 10, restart the phone if you update a development build that did not have the API. Android does not give network access to it until then.
 
+## Repository
+
+| Folder | Content |
+|---|---|
+| [apps/mobile](apps/mobile) | The Android app |
+| [apps/website](apps/website/README.md) | The website of the project |
+| [docs](docs/README.md) | The documentation, the API contract and the decisions |
+| [docs/brand](docs/brand/README.md) | The logo and its colors |
+| [docs/play-store](docs/play-store/README.md) | The texts and images for Google Play |
+
 ## Documentation
 
 - [API contract](docs/openapi.yaml)
 - [Architecture decisions](docs/adr/README.md)
 - [Project documentation](docs/README.md)
-- [Website](website/README.md)
+- [Website](apps/website/README.md)
 - [Contribution standards](https://github.com/Open-Layer/.github/blob/main/CONTRIBUTING.md)
 
 This project is not related to [daslearning-org/OpenSMS](https://github.com/daslearning-org/OpenSMS), which has the same name.

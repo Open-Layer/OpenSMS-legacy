@@ -30,6 +30,9 @@ jobs:
           - name: builds
             tasks: assembleDebug assembleRelease
     name: android (${{ matrix.name }})
+    defaults:
+      run:
+        working-directory: apps/mobile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +48,7 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: website
+        working-directory: apps/website
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,7 +57,7 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: website/package-lock.json
+          cache-dependency-path: apps/website/package-lock.json
       - run: npm ci
       - run: npm run check
       - run: npm run build

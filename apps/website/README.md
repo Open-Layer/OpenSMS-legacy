@@ -1,6 +1,6 @@
 # Website
 
-The website of the project, for `https://opensms.app`. It is static, in English and Spanish, and has no JavaScript. [ADR 0025](../docs/adr/0025-website.md) explains the decisions.
+The website of the project, for `https://opensms.app`. It is static, in English and Spanish, and has no JavaScript. [ADR 0025](../../docs/adr/0025-website.md) explains the decisions, and [the deployment guide](../../docs/deployment.md#website) how it is published.
 
 ## Use it
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` shows it at `http://localhost:4321`, also with the drafts of the privacy policy and the terms. `npm run check` finds errors, and `npm run build` creates the files to publish in `dist/`.
+`npm run dev` shows it at `http://localhost:4321`, also with the drafts of the privacy policy and the terms. `npm run check` finds errors, and `npm run build` creates the files to publish in `dist/`. GitHub Pages publishes each change that reaches `main`.
 
 ## Change it
 

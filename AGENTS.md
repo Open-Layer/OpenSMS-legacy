@@ -64,9 +64,17 @@ for Firebase.
 Kotlin, Jetpack Compose and Material 3, with `minSdk` 29
 and modules split by responsibility.
 
-Run `./gradlew check assembleDebug assembleRelease` before
-opening a pull request. It needs JDK 17 and the Android SDK
-platform 37.0.
+The app is in apps/mobile, the website in apps/website and
+the documentation in docs. See
+docs/adr/0028-repository-layout-and-website-hosting.md.
+
+Before opening a pull request that changes the app, run
+`./gradlew check assembleDebug assembleRelease` in
+apps/mobile. It needs JDK 17 and the Android SDK platform
+37.0. If it changes the website, run `npm run check` and
+`npm run build` in apps/website.
+
+A change of apps/website in main is published.
 
 Read docs/adr/README.md before changing code. Record new
 decisions there.
