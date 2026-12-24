@@ -1,6 +1,6 @@
 # Use the API
 
-OpenSMS turns an Android phone into an SMS gateway for your own systems. They send requests to the phone through the local network, and the phone sends the SMS with its SIM.
+OpenSMS turns an Android phone into an SMS gateway for your own systems. They send requests to the phone through the local network, and the phone sends the SMS with its SIM. From outside that network, they can [send through Firebase](firebase-guide.md).
 
 [openapi.yaml](openapi.yaml) is the complete reference. You can open it in any OpenAPI viewer or generate a client from it. The phone also has it, with a summary and examples for its own address, in **API > How to use it**.
 

@@ -14,6 +14,7 @@ internal class TestGateway(
     val keys = ApiKeys(repositories.keys, repositories.audit, clock)
     val webhooks = Webhooks(repositories.webhooks, TestBox, repositories.audit, clock)
     val settings = newSettings()
+    val firebase = FirebaseSettings(repositories.settings, repositories.audit, clock)
     val api =
         GatewayApi(
             GatewayAccess(keys, RequestLimit(clock), FailedAttempts(clock), repositories.audit, clock),

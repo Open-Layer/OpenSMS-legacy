@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import app.opensms.core.data.SimRecord
 
@@ -15,7 +16,10 @@ internal class GatewayNotifications(
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    fun create(status: GatewayStatus): Notification {
+    fun create(
+        status: GatewayStatus,
+        firebase: FirebaseStatus,
+    ): Notification {
         val name = context.getString(R.string.gateway_channel)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_LOW))
         val stop =
@@ -29,7 +33,7 @@ internal class GatewayNotifications(
             .Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_gateway)
             .setContentTitle(context.getString(R.string.gateway_notification))
-            .setContentText(status.text())
+            .setContentText(status.text(firebase))
             .setContentIntent(open())
             .addAction(0, context.getString(R.string.gateway_turn_off), stop)
             .setOngoing(true)
@@ -40,9 +44,10 @@ internal class GatewayNotifications(
             .build()
     }
 
-    fun update(status: GatewayStatus) {
+    fun update(current: Pair<GatewayStatus, FirebaseStatus>) {
+        val (status, firebase) = current
         // When it is off, the service removes it.
-        if (status != GatewayStatus.Off) manager.notify(ID, create(status))
+        if (status != GatewayStatus.Off) manager.notify(ID, create(status, firebase))
     }
 
     /** @param sims the ones that OpenSMS stopped using because of their failures. */
@@ -70,10 +75,15 @@ internal class GatewayNotifications(
         manager.notify(PAUSED_ID, notification)
     }
 
-    private fun GatewayStatus.text(): String =
+    /** Without Wi-Fi, the requests of Firebase can still arrive. */
+    @StringRes
+    private fun noNetwork(firebase: FirebaseStatus): Int =
+        if (firebase == FirebaseStatus.READY) R.string.gateway_firebase_only else R.string.gateway_no_network
+
+    private fun GatewayStatus.text(firebase: FirebaseStatus): String =
         when (this) {
             GatewayStatus.Off, GatewayStatus.Starting -> context.getString(R.string.gateway_starting)
-            GatewayStatus.NoNetwork -> context.getString(R.string.gateway_no_network)
+            GatewayStatus.NoNetwork -> context.getString(noNetwork(firebase))
             is GatewayStatus.Running -> urls.joinToString()
             is GatewayStatus.PortInUse -> context.getString(R.string.gateway_port_in_use, port)
             GatewayStatus.Failed -> context.getString(R.string.gateway_failed)

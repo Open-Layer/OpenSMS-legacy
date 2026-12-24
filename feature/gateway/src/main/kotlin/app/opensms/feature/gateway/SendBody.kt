@@ -16,21 +16,31 @@ import kotlinx.serialization.json.intOrNull
 
 /** Reads what a client wants to send. It fails with a [Problem] if something is not valid. */
 internal suspend fun ApplicationCall.receiveRequest(): SendRequest {
-    val key = request.headers[IDEMPOTENCY_KEY]
-    if (key != null && !KEY.matches(key)) {
+    val key = request.headers[IDEMPOTENCY_KEY]?.also(::checkIdempotencyKey)
+    return receiveObject().toRequest(ApiClient(request.local.remoteAddress, apiKeyId), key)
+}
+
+internal fun checkIdempotencyKey(key: String) {
+    if (!KEY.matches(key)) {
         throw Problem(
             HttpStatusCode.BadRequest,
             "invalid_idempotency_key",
             "Use from 1 to 255 visible ASCII characters",
         )
     }
-    val body = receiveObject()
-    if (!FIELDS.containsAll(body.keys)) throw invalid("unknown_field", "The valid fields are ${FIELDS.joinToString()}")
+}
+
+/** It is the same for the requests of the network and for the ones of Firebase. */
+internal fun JsonObject.toRequest(
+    client: ApiClient,
+    key: String?,
+): SendRequest {
+    if (!FIELDS.containsAll(keys)) throw invalid("unknown_field", "The valid fields are ${FIELDS.joinToString()}")
     return SendRequest(
-        recipients = body.recipients(),
-        text = body.message(),
-        options = SendOptions(body.slot(), body.reference(), body.callbackUrl(), body.scheduledAt()),
-        client = ApiClient(request.local.remoteAddress, apiKeyId),
+        recipients = recipients(),
+        text = message(),
+        options = SendOptions(slot(), reference(), callbackUrl(), scheduledAt()),
+        client = client,
         key = key,
     )
 }

@@ -72,7 +72,7 @@ internal fun AddressCard(
 }
 
 @Composable
-private fun CopyAddress(url: String) {
+internal fun CopyAddress(url: String) {
     val copy = rememberCopy(stringResource(R.string.gateway_address))
     Button(onClick = { copy(url) }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
         Icon(painterResource(R.drawable.ic_gateway_copy), null, Modifier.size(ButtonDefaults.IconSize))

@@ -60,4 +60,6 @@ private fun AuditAction.title(): Int =
         AuditAction.WEBHOOK_CREATED -> R.string.gateway_log_webhook_created
         AuditAction.WEBHOOK_CHANGED -> R.string.gateway_log_webhook_changed
         AuditAction.WEBHOOK_DELETED -> R.string.gateway_log_webhook_deleted
+        AuditAction.FIREBASE_ON -> R.string.gateway_log_firebase_on
+        AuditAction.FIREBASE_OFF -> R.string.gateway_log_firebase_off
     }

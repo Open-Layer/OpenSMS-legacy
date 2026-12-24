@@ -51,6 +51,10 @@ data object Gateway : NavKey
 @Serializable
 data object GatewayConnection : NavKey
 
+/** The requests that come from outside the network. */
+@Serializable
+data object GatewayFirebase : NavKey
+
 /** Who can use the API, and what they can do. */
 @Serializable
 data object GatewayAccess : NavKey

@@ -64,6 +64,7 @@ private fun ApiDocsLayout(
     Page(stringResource(R.string.gateway_docs), onBack, modifier) { padding ->
         PageColumn(padding) {
             Message(stringResource(R.string.gateway_docs_intro))
+            Message(stringResource(R.string.gateway_docs_firebase))
             if (address == null) Message(stringResource(R.string.gateway_docs_off, EXAMPLE_ADDRESS))
             Section(stringResource(R.string.gateway_docs_send))
             Command(Endpoint.SEND.command(shown))
@@ -154,7 +155,7 @@ private fun Command(text: String) {
 }
 
 /** A phone can have no browser. */
-private fun UriHandler.open(address: String) {
+internal fun UriHandler.open(address: String) {
     try {
         openUri(address)
     } catch (_: IllegalArgumentException) {

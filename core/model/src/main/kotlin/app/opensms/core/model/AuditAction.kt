@@ -31,4 +31,8 @@ enum class AuditAction {
     /** Its address, its events, its secret, or whether it works. */
     WEBHOOK_CHANGED,
     WEBHOOK_DELETED,
+
+    /** The user let the clients send requests through a project of Firebase. */
+    FIREBASE_ON,
+    FIREBASE_OFF,
 }
