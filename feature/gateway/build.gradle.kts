@@ -60,6 +60,29 @@ dependencies {
     testImplementation(libs.snakeyaml)
 }
 
+/** The app has a copy of the contract, so that the user can save it. */
+abstract class CopyContract : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val contract: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        contract.get().asFile.copyTo(assets.file("openapi.yaml").get().asFile, overwrite = true)
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val copy =
+        tasks.register<CopyContract>("copy${variant.name.replaceFirstChar(Char::uppercase)}Contract") {
+            contract.set(rootProject.layout.projectDirectory.file("docs/openapi.yaml"))
+        }
+    variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyContract::assets)
+}
+
 // The tests compare the server with this document.
 tasks.withType<Test>().configureEach {
     inputs

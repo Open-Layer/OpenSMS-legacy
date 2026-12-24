@@ -95,6 +95,10 @@ data class Webhook(
 @Serializable
 data object Deliveries : NavKey
 
+/** How to use the API. */
+@Serializable
+data object ApiDocs : NavKey
+
 /** What happened to the messages of the API. */
 @Serializable
 data object Events : NavKey

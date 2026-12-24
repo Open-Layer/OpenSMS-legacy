@@ -32,6 +32,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - API keys, one for each system, which the user can name, replace and revoke on the phone. Each one is shown once, the phone keeps only its hash, and an address is blocked for 15 minutes after 10 wrong keys. The API cannot be on without one.
 - HTTP server for the API, which the user turns on in the settings. It works only in the local network.
 
+- Documentation of the API in the app, with examples for the phone, and the contract to save it.
 - `scheduledAt` sends the messages of a request at a date of the next year.
 - One request for many people. The phone sends the messages one by one, with a pause of 10 seconds that the user can change, and a message to one person does not wait for them.
 - Operations: each request has the count of its messages by status. The API and the phone can read them, cancel what was not sent and retry what failed.

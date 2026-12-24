@@ -2,7 +2,7 @@
 
 OpenSMS turns an Android phone into an SMS gateway for your own systems. They send requests to the phone through the local network, and the phone sends the SMS with its SIM.
 
-[openapi.yaml](openapi.yaml) is the complete reference. You can open it in any OpenAPI viewer or generate a client from it.
+[openapi.yaml](openapi.yaml) is the complete reference. You can open it in any OpenAPI viewer or generate a client from it. The phone also has it, with a summary and examples for its own address, in **Settings > Local network API > API documentation**.
 
 > **The API does not encrypt what it sends.** Someone else on the same network could read the messages and the API key. Use it only on a network that you trust, or through a VPN.
 

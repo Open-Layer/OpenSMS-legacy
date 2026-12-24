@@ -43,7 +43,7 @@ The following controls are mandatory:
 - Anyone able to capture traffic on the network can read the token, the numbers and the messages, and can then use the API.
 - Google Play may reject the app for this reason. GitHub Releases would then be the only channel ([ADR 0013](0013-distribution-and-signing.md)).
 - The token gives access to every enabled function. History has its own switch for that reason ([ADR 0007](0007-rest-api-contract-v1.md)).
-- Adding HTTPS later does not change the API contract. It would be recorded in a new ADR.
+- Adding HTTPS later does not change the API contract. It would be recorded in a new ADR. On 2026-12-23 the maintainer reviewed it, and v1 stays only with HTTP.
 
 ## Supersedes / Superseded by
 

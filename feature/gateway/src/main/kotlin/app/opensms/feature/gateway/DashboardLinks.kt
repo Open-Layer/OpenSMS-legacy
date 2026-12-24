@@ -14,4 +14,6 @@ interface DashboardLinks {
     fun openEvents()
 
     fun openSims()
+
+    fun openDocs()
 }
