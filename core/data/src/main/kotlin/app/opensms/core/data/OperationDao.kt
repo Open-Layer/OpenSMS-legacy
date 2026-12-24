@@ -100,16 +100,12 @@ internal interface OperationDao {
     @Query("SELECT status, COUNT(*) AS count FROM messages WHERE operationId IS NOT NULL GROUP BY status")
     suspend fun stats(): List<StatusCount>
 
-    @Query(
-        "SELECT m.*, o.text AS text, o.reference AS reference FROM messages m " +
-            "JOIN operations o ON o.id = m.operationId WHERE m.id = :id",
-    )
+    @Query("$MESSAGES WHERE m.id = :id")
     suspend fun message(id: String): ApiMessage?
 
     /** The ones of the same request are in the order in which the client wrote them. */
     @Query(
-        "SELECT m.*, o.text AS text, o.reference AS reference FROM messages m " +
-            "JOIN operations o ON o.id = m.operationId WHERE $CONDITIONS " +
+        "$MESSAGES WHERE $CONDITIONS " +
             "AND (:lastDate IS NULL OR m.createdAt < :lastDate OR (m.createdAt = :lastDate AND m.id > :lastId)) " +
             "ORDER BY m.createdAt DESC, m.id LIMIT :limit",
     )
@@ -180,6 +176,11 @@ internal interface OperationDao {
     suspend fun deleteWrittenMessages(time: Long)
 
     private companion object {
+        /** A request keeps its text for its other messages, but a deleted message must not show it. */
+        const val MESSAGES =
+            "SELECT m.*, CASE WHEN m.number IS NOT NULL THEN o.text END AS text, o.reference AS reference " +
+                "FROM messages m JOIN operations o ON o.id = m.operationId"
+
         const val CONDITIONS =
             "(:operationId IS NULL OR m.operationId = :operationId) " +
                 "AND (:reference IS NULL OR o.reference = :reference) " +
