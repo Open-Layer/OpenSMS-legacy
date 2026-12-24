@@ -1,5 +1,6 @@
 package app.opensms.core.messaging
 
+import android.app.AlarmManager
 import android.app.Application
 import android.provider.Telephony.Sms
 import android.telephony.TelephonyManager
@@ -258,6 +259,102 @@ class ApiMessagesTest {
         }
 
     @Test
+    fun `the scheduled messages wait for their date`() =
+        runTest {
+            val date = now + Duration.ofDays(2)
+            val operation = accept(request(to = people(2) + "hello", scheduledAt = date))
+
+            assertEquals(OperationStatus.SCHEDULED, status(operation))
+            assertEquals(1, messages(operation).count { it.record.status == MessageStatus.REJECTED })
+            pass(0)
+            assertEquals(date.toEpochMilli(), nextAlarm())
+            pass(Duration.ofDays(2).toMillis() - 1)
+            assertEquals(0, messaging.sent.size)
+            // The other messages do not wait for them.
+            accept(request(text = "now"))
+            pass(0)
+            assertEquals("now", messaging.sent.single().text)
+            pass(1)
+            assertEquals(2, messaging.sent.size)
+            assertEquals(OperationStatus.PROCESSING, status(operation))
+            pass(10_000)
+            assertEquals(3, messaging.sent.size)
+        }
+
+    @Test
+    fun `while the API is on and the phone awake, the scheduled messages do not need the alarm`() =
+        runBlocking {
+            accept(request(scheduledAt = now.plusMillis(300)))
+            val service = launch(Dispatchers.Default) { api.serve() }
+
+            delay(100)
+            assertEquals(0, messaging.sent.size)
+            now = now.plusMillis(300)
+            withTimeout(5_000) { while (messaging.sent.isEmpty()) delay(10) }
+
+            service.cancelAndJoin()
+        }
+
+    @Test
+    fun `the scheduled messages are not lost if the phone restarts, or if the API is off at their date`() =
+        runTest {
+            messaging.queue.apiOpen = false
+            val operation = accept(request(scheduledAt = now + Duration.ofHours(1)))
+            val restarted = messaging.newQueue()
+            now += Duration.ofHours(2)
+
+            restarted.process()
+            assertEquals(OperationStatus.QUEUED, status(operation))
+            assertEquals(0, messaging.sent.size)
+            restarted.apiOpen = true
+            pass(0, restarted)
+
+            assertEquals(1, messaging.sent.size)
+        }
+
+    @Test
+    fun `the scheduled messages can be canceled`() =
+        runTest {
+            val operation = accept(request(scheduledAt = now + Duration.ofHours(1)))
+
+            assertEquals(ChangeResult.DONE, api.cancelOperation(operation.record.id))
+            pass(Duration.ofHours(2).toMillis())
+
+            assertEquals(OperationStatus.CANCELED, status(operation))
+            assertEquals(0, messaging.sent.size)
+            assertNull(nextAlarm())
+        }
+
+    @Test
+    fun `a date that passed or that is too far is not valid`() =
+        runTest {
+            suspend fun send(date: Instant) = api.send(request(scheduledAt = date, key = "$date"))
+
+            assertEquals(SendResult.Rejected.INVALID_DATE, send(now - Duration.ofMinutes(2)))
+            assertEquals(SendResult.Rejected.INVALID_DATE, send(now + Duration.ofDays(400)))
+            // The clock of the client can be a bit slow.
+            assertTrue(send(now - Duration.ofSeconds(30)) is SendResult.Accepted)
+            pass(0)
+            assertEquals(1, messaging.sent.size)
+        }
+
+    @Test
+    fun `a request is another one with another date or another address for its events`() =
+        runTest {
+            val date = now + Duration.ofMinutes(5)
+            val first = accept(request(key = "a", scheduledAt = date))
+
+            assertEquals(SendResult.Rejected.KEY_REUSED, api.send(request(key = "a")))
+            assertEquals(SendResult.Rejected.KEY_REUSED, api.send(request(key = "a", scheduledAt = date.plusMillis(1))))
+            val withCallback = request(key = "a", scheduledAt = date, callbackUrl = "https://example.com")
+            assertEquals(SendResult.Rejected.KEY_REUSED, api.send(withCallback))
+            // The client can repeat the request after its date.
+            now += Duration.ofHours(1)
+            val repeated = api.send(request(key = "a", scheduledAt = date)) as SendResult.Accepted
+            assertEquals(first.record.id to true, repeated.operation.record.id to repeated.repeated)
+        }
+
+    @Test
     fun `an operation can be canceled before its first message`() =
         runTest {
             val operation = accept(request(to = people(3)))
@@ -389,6 +486,20 @@ class ApiMessagesTest {
         }
 
     @Test
+    fun `the scheduled operations are kept the same time after their date`() =
+        runTest {
+            val operation = accept(request(scheduledAt = now + Duration.ofDays(60)))
+            pass(Duration.ofDays(60).toMillis())
+            report(messaging.sent.single().id, Outcome.Sent)
+
+            messaging.repositories.retention.deleteOld(now.toEpochMilli())
+            assertNotNull(operations.find(operation.record.id))
+            now += Duration.ofDays(30)
+            messaging.repositories.retention.deleteOld(now.toEpochMilli())
+            assertNull(operations.find(operation.record.id))
+        }
+
+    @Test
     fun `the records do not show their content`() =
         runTest {
             val operation = accept(request(key = "secret-key"))
@@ -434,6 +545,9 @@ class ApiMessagesTest {
         attempt: Int = 1,
     ) = messaging.queue.onReport(SendReport(id, attempt, part = 0, parts = 1, outcome))
 
+    private fun nextAlarm(): Long? =
+        shadowOf(application.getSystemService(AlarmManager::class.java)).peekNextScheduledAlarm()?.triggerAtMs
+
     private fun people(count: Int) = List(count) { "+1555555010${it + 1}" }
 
     @Suppress("LongParameterList") // Each test changes one of them.
@@ -445,5 +559,9 @@ class ApiMessagesTest {
         client: String = "192.168.1.20",
         key: String? = null,
         callbackUrl: String? = null,
-    ) = SendRequest(to, text, SendOptions(slot, reference, callbackUrl), ApiClient(client, "key_1"), key)
+        scheduledAt: Instant? = null,
+    ): SendRequest {
+        val options = SendOptions(slot, reference, callbackUrl, scheduledAt?.toEpochMilli())
+        return SendRequest(to, text, options, ApiClient(client, "key_1"), key)
+    }
 }

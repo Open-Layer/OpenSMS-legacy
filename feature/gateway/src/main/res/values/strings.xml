@@ -68,6 +68,7 @@
     <string name="gateway_deleted">Deleted</string>
     <string name="gateway_status">Status</string>
     <string name="gateway_date">Received</string>
+    <string name="gateway_scheduled_for">Scheduled for</string>
     <string name="gateway_reference">Reference</string>
     <string name="gateway_client">Sent by</string>
     <string name="gateway_to">To</string>

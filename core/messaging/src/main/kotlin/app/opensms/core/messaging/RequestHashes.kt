@@ -18,7 +18,8 @@ internal fun SendRequest.contentHash(): String? {
     (listOf(options.simSlot?.toString(), options.reference, text) + recipients).forEach {
         mac.update("${it?.length}:${it.orEmpty()}".encodeToByteArray())
     }
-    // The other fields start with their length. Without this one, the hash is the same as in the previous versions.
+    // The other fields start with their length. Without these ones, the hash is the same as in the previous versions.
+    options.scheduledAt?.let { mac.update("scheduledAt:$it".encodeToByteArray()) }
     options.callbackUrl?.let { mac.update("callbackUrl:$it".encodeToByteArray()) }
     return mac.doFinal().toHex()
 }

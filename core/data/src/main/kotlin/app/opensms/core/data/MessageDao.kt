@@ -115,6 +115,18 @@ internal interface MessageDao {
         slots: List<Int>,
     ): Long?
 
+    /** The ones that were waiting for their date. */
+    @Query("SELECT * FROM messages WHERE status = 'SCHEDULED' AND nextAttemptAt <= :time")
+    suspend fun scheduledUntil(time: Long): List<MessageRecord>
+
+    @Transaction
+    suspend fun queueScheduled(time: Long) =
+        scheduledUntil(time).forEach { changeStatus(it.copy(status = MessageStatus.QUEUED, updatedAt = time)) }
+
+    /** The next date of the ones that wait for one. */
+    @Query("SELECT MIN(nextAttemptAt) FROM messages WHERE status = 'SCHEDULED'")
+    suspend fun nextScheduled(): Long?
+
     /** Whether some message of the API has not been sent yet. */
     @Query("SELECT EXISTS(SELECT 1 FROM messages WHERE status = 'QUEUED' AND operationId IS NOT NULL)")
     suspend fun hasWaiting(): Boolean

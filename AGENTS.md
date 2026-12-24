@@ -22,12 +22,14 @@ through a REST API on the local network.
 - Embedded REST API to send SMS and MMS.
 - Message queue and delivery status.
 - Message history through the API, disabled by default.
+- Bulk and scheduled sending through the API.
 - Webhook notifications.
 
 Out of scope for v1: relay or cloud server, multiple
-phones, bulk or scheduled sending, backup and restore.
+phones, backup and restore.
 
-See docs/adr/0001-product-scope-v1.md.
+See docs/adr/0001-product-scope-v1.md, and the ADR 0020
+and 0024 for the bulk and scheduled sending.
 
 ## Project-Specific Requirements
 
@@ -70,9 +72,9 @@ decisions there.
 
 The v1 decisions are approved and recorded. The app sends,
 receives, shows and notifies SMS. The gateway sends SMS to
-one or many people with one or two SIMs, tells their
-status, cancels, retries, reads the history and notifies
-through webhooks. MMS do not exist yet.
+one or many people with one or two SIMs, now or at a
+date, tells their status, cancels, retries, reads the
+history and notifies through webhooks. MMS do not exist yet.
 
 Still pending:
 

@@ -29,7 +29,7 @@ internal suspend fun ApplicationCall.receiveRequest(): SendRequest {
     return SendRequest(
         recipients = body.recipients(),
         text = body.message(),
-        options = SendOptions(body.slot(), body.reference(), body.callbackUrl()),
+        options = SendOptions(body.slot(), body.reference(), body.callbackUrl(), body.scheduledAt()),
         client = ApiClient(request.local.remoteAddress, apiKeyId),
         key = key,
     )
@@ -69,6 +69,13 @@ private fun JsonObject.callbackUrl(): String? =
             ?: throw invalid("invalid_callback", "\"callbackUrl\" must be a complete address of HTTP or HTTPS")
     }
 
+/** Whether it is a possible date is checked later, because the repeated requests can arrive after it. */
+private fun JsonObject.scheduledAt(): Long? =
+    optional("scheduledAt") {
+        it.text()?.let(::parseDate)
+            ?: throw invalid("invalid_date", "\"scheduledAt\" must be a date with its time zone, such as $DATE_EXAMPLE")
+    }
+
 /** With `null`, it is as if the client did not write it. */
 private fun <T> JsonObject.optional(
     name: String,
@@ -93,6 +100,13 @@ internal fun SendResult.Rejected.problem(): Problem =
 
         SendResult.Rejected.CALLBACK_NOT_ALLOWED -> {
             invalid("callback_not_allowed", "The user has to add the address of \"callbackUrl\" to the webhooks first")
+        }
+
+        SendResult.Rejected.INVALID_DATE -> {
+            invalid(
+                "invalid_date",
+                "\"scheduledAt\" already passed on the clock of the phone, or is more than a year away",
+            )
         }
 
         SendResult.Rejected.TOO_MANY_PARTS -> {
@@ -133,5 +147,5 @@ private const val IDEMPOTENCY_KEY = "Idempotency-Key"
 private const val NULL_CHARACTER = '\u0000'
 private const val MAX_NUMBER = 64
 private const val MAX_REFERENCE = 255
-private val FIELDS = setOf("to", "message", "slot", "reference", "callbackUrl")
+private val FIELDS = setOf("to", "message", "slot", "reference", "callbackUrl", "scheduledAt")
 private val KEY = Regex("[!-~]{1,255}")
